@@ -1,11 +1,26 @@
 // ブラウザ版だけに入る(make_web.py が index.html に差し込む)。課金の部品(RevenueCat・Capacitor)は入れない。ゲーム本体のコードは変えない。
-// ブラウザ版で遊べる球場は浜風だけ(gate.js が見る)。ほかの球場は選ぶ画面で鍵の札に「近日追加」を付け、決定しても「〜は近日追加します」と出すだけ(買う画面は無い)。
+// ブラウザ版で遊べる球場は浜風だけ(gate.js が見る)。
+// 11/28 夜 持ち主「ブラウザ版はお試しに」: ほかの球場は鍵の札に「アプリ」を付け、決定すると「〜はアプリで遊べます」の案内(App Store へ。Android は近日)。
+// 守備のキャリアは高校の段まで。社会人・プロの試合を始める所(キャリアの画面・結果の「次の試合へ」・選手カード)で「続きはアプリで」の案内を出す。
+// 記録・ランキングは消さない(社会人・プロに進んでいた人もそのまま。続きの試合を始める所で案内)。アプリ版(make_www.py)は web.js を入れないので変わらない。
+// ?webfull=1 で前の形(キャリアを最後まで遊べる・鍵の案内は「近日追加」)。
 import { STADIUMS } from '../js/stadiums.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const NAME = Object.fromEntries(STADIUMS.map((s) => [s.id, s.name]));
+const OLD = (() => { try { return /[?&]webfull=1/.test(location.search); } catch (e) { return false; } })();
+const APPSTORE = 'https://apps.apple.com/jp/app/id6837152603';
 const st = document.createElement('style');
-st.textContent = '#stadiumScreen .stFree{display:none !important}#stadiumScreen .ipSoon{font-size:11px;font-weight:900;white-space:nowrap}';
+st.textContent = '#stadiumScreen .stFree{display:none !important}#stadiumScreen .ipSoon{font-size:11px;font-weight:900;white-space:nowrap}'
+  + '#ipAppGate{position:fixed;inset:0;z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,10,30,.6)}'
+  + '#ipAppGate.hide{display:none}'
+  + '#ipAppGate .ipG{width:min(420px,100%);max-height:calc(100% - 8px);overflow-y:auto;box-sizing:border-box;padding:22px 20px 16px;border-radius:18px;background:#fff;color:#1b2a44;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.45)}'
+  + '#ipAppGate h2{margin:0 0 10px;font-size:22px;line-height:1.3;font-weight:900}'
+  + '#ipAppGate p{margin:0 0 10px;font-size:14.5px;line-height:1.6;font-weight:700}'
+  + '#ipAppGate small{display:block;margin:0 0 8px;font-size:12px;line-height:1.5;color:#4b6080;font-weight:700}'
+  + '#ipAppGate .ipGo{display:flex;align-items:center;justify-content:center;min-height:48px;margin:12px 0 8px;border-radius:999px;background:#1462d8;color:#fff;font-size:16px;font-weight:900;text-decoration:none}'
+  + '#ipAppGate .ipX{all:unset;cursor:pointer;display:block;margin:6px auto 0;padding:8px 22px;font-size:14px;font-weight:800;color:#4b6080}'
+  + '.ipHsNote{display:block;margin:6px 0 0;font-size:12px;font-weight:700;line-height:1.5;color:#cfe0ff;text-align:center}';
 document.head.appendChild(st);
 
 function toast(text) {
@@ -14,12 +29,33 @@ function toast(text) {
   t.textContent = text; t.classList.add('on');
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600);
 }
-function openSheet(k) { toast(`${NAME[k] || 'この球場'}は近日追加します`); }
+const devKind = () => { const u = navigator.userAgent || ''; if (/iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'ios'; if (/Android/i.test(u)) return 'android'; return 'pc'; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// アプリへの案内(値段・「無料」は書かない。Android の製品版はまだなので、Android は「近日公開」だけで行き先は出さない)
+function appGate(kind, head, body, note) {
+  let el = $('#ipAppGate');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'ipAppGate'; el.className = 'hide';
+    el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === el || e.target.closest('.ipX')) el.classList.add('hide'); });
+    document.body.appendChild(el);
+  }
+  const d = devKind();
+  const foot = d === 'android' ? '<small>Android 版は 近日公開です</small>'
+    : `<a class="ipGo" href="${APPSTORE}" target="_blank" rel="noopener">${d === 'pc' ? 'App Store で見る(iPhone)' : 'App Store で見る'}</a>${d === 'pc' ? '<small>Android 版は 近日公開です</small>' : ''}`;
+  el.innerHTML = `<div class="ipG" role="dialog" aria-modal="true" data-gate="${esc(kind)}"><h2>${esc(head)}</h2><p>${esc(body)}</p>${note ? `<small>${esc(note)}</small>` : ''}${foot}<button type="button" class="ipX">閉じる</button></div>`;
+  el.classList.remove('hide');
+  window.__ipGate = kind;   // 試験で見る
+}
+function openSheet(k) {
+  if (OLD) { toast(`${NAME[k] || 'この球場'}は近日追加します`); return; }
+  appGate('park', `${NAME[k] || 'この球場'}は アプリで遊べます`, 'ブラウザ版で遊べる球場は 浜風の球場です。ほかの球場は アプリ版で遊べます。', '');
+}
 
 function decorate() {
   const scr = $('#stadiumScreen'); if (!scr) return;
-  scr.querySelectorAll('.stLock').forEach((l) => { l.removeAttribute('title'); if (!$('.ipSoon', l)) l.insertAdjacentHTML('beforeend', '<span class="ipSoon">近日追加</span>'); });
-  const go = $('.stGo', scr); if (go && go.classList.contains('locked')) go.textContent = '近日追加';
+  const lab = OLD ? '近日追加' : 'アプリ';
+  scr.querySelectorAll('.stLock').forEach((l) => { l.removeAttribute('title'); if (!$('.ipSoon', l)) l.insertAdjacentHTML('beforeend', `<span class="ipSoon">${lab}</span>`); });
+  const go = $('.stGo', scr); if (go && go.classList.contains('locked')) go.textContent = OLD ? '近日追加' : 'アプリで遊べます';
 }
 (function hookPicker(n) {
   const pk = window.__app && window.__app.ui && window.__app.ui.picker;
@@ -30,6 +66,51 @@ function decorate() {
 })(0);
 
 window.__ippomeShop = { openSheet, web: true };
+
+// ------------------------------------------------ 11/28 夜 守備のキャリアは高校の段まで(js/career.js の window.__career を包む。career.js は変えない)
+// 社会人・プロ(data.stage が 1 以上・キャリアを終えていない)の試合を始めようとしたら、始めずに「続きはアプリで」を出す。
+// 終えた選手(done)は今まで通り「新しい選手で始める」で高校から遊べる。
+const careerLocked = (C) => { try { return !OLD && C && C.data && C.data.stage >= 1 && !C.data.done; } catch (e) { return false; } };
+function careerGate() {
+  appGate('career', '続きはアプリで', 'ブラウザ版の守備のキャリアは 高校の段までです。社会人・プロの試合は アプリ版で遊べます。',
+    'ここまでの記録とランキングは このブラウザに残ります(アプリ版の記録とは別です)。ノック・守備の試合は このまま遊べます。');
+}
+function relabel(C) {
+  const lock = careerLocked(C);
+  const set = (b, on, txt) => { if (!b || b.disabled || !on) return; if (b.textContent !== txt) b.textContent = txt; if (!b.classList.contains('blue')) b.classList.add('blue'); };
+  set($('#carHub [data-act="go"]'), lock, '続きはアプリで');
+  set($('#carRes [data-act="next"]'), lock, '続きはアプリで');
+  set($('#carCard [data-act="go"]'), lock && !!(C.data && C.data.name), '続きはアプリで');
+  // 高校の段の間は、キャリアの画面の「社会人へ上がる条件」の枠の下に 1 行だけ
+  const hub = $('#carHub .carSheet');
+  if (hub && !OLD) {
+    const want = C.data && C.data.stage === 0 && !C.data.done, cur = $('.ipHsNote', hub);
+    if (want && !cur) { const gl = $('.cGoal', hub); if (gl) gl.insertAdjacentHTML('beforeend', '<div class="ipHsNote">ブラウザ版で遊べるのは 高校の段までです(社会人からはアプリ版で)</div>'); }
+    else if (!want && cur) cur.remove();
+  }
+}
+(function hookCareer(n) {
+  const C = window.__career;
+  if (C && C.start && C.ui && C.ui.hub && !C.__ipGate) {
+    C.__ipGate = true;
+    const orig = C.start.bind(C);
+    C.start = (o) => {
+      if (!careerLocked(C)) return orig(o);
+      try { if (C.ui.hub.classList.contains('hide')) C.ui.openHub(); } catch (e) { /* なし */ }
+      careerGate(); relabel(C);
+      return true;
+    };
+    const mo = new MutationObserver(() => { try { relabel(C); } catch (e) { /* なし */ } });
+    const watch = () => { for (const id of ['carHub', 'carRes', 'carCard']) { const el = document.getElementById(id); if (el && !el.__ipObs) { el.__ipObs = true; mo.observe(el, { childList: true, subtree: true }); } } };
+    watch();
+    // 選手カードは初めて開いた時に作られる: 後からできた分も見る
+    new MutationObserver(() => { watch(); try { relabel(C); } catch (e) { /* なし */ } }).observe(document.body, { childList: true });
+    relabel(C);
+    return;
+  }
+  if (n < 400) setTimeout(() => hookCareer(n + 1), 250);
+})(0);
+window.__ipWeb = { careerLocked: () => careerLocked(window.__career), careerGate, appGate, APPSTORE };
 
 // ------------------------------------------------ 11/25 結果を X に出す(window.IPPOME_APP.shareX が true の時だけ。make_web.py が shop/config.js に書く。アプリ版の make_www.py は書かないので出ない)
 // 作戦: ios_release/promo/x_growth_1125/deep_strategy.md 2-1。ゲーム本体のコードは変えず、ここで ui.result を包んで数を受け取り、結果の画面に小さなボタンを1つ足す。
