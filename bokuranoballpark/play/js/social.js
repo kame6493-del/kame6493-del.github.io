@@ -24,7 +24,7 @@ const K_G = 'r4walk.guard.v1';
 const FINES = [500, 1000, 2000, 3000], BANS = [0, 5, 10, 15];
 const ROLE = {
   guard: { run: 6.2, tired: 4.2, search: 3.8, sprint: 6, rest: 3, lose: 3.5, giveup: 25, ko: 3 },
-  clerk: { run: 5.4, tired: 4.0, search: 3.5, sprint: 5, rest: 3, lose: 3.0, giveup: 9, ko: 2 },
+  clerk: { run: 5.4, tired: 4.0, search: 3.5, sprint: 5, rest: 3, lose: 3.0, giveup: 9, ko: 3 },   // 11/29 夜 持ち主「3回警備員は叩いたら逃げ切れるように」: 警備員も店員も 3 回で のびる
 };
 const CATCH_R = 1.0, GRAB_S = 1.0;
 const FIELD_GUARD = params.has('fieldguard');   // 11/29 夜 グラウンドに入っただけでは警備員を出さない(?fieldguard=1 で前の形)
@@ -310,7 +310,7 @@ body.replayOn #socRing,body.photo #socRing,body.replayOn #socChase{display:none!
       G.state = 'ko'; G.koT = 0; this.elChase.classList.add('hide');
       amb('oo', 0.8); this.toast(`${G.role === 'clerk' ? '店員' : '警備員'}がのびた! ・ もう追ってこない`, null, 2600);
       this.lastKO = { role: G.role, t: Date.now() };
-      if (G.role === 'clerk') this.incident('theft', 4);   // 店員をのしても、少しして警備員が来る
+      this.owed = 0; if (this._incT) { clearTimeout(this._incT); this._incT = null; }   // のしたら その件はおしまい(後から警備員は来ない・罰金なし)
     } else this.toast(kind === 'ball' ? 'ボールが当たった! よろけている' : kind === 'bat' ? 'ポコッ! よろけている' : 'ドンッ! よろけている', 'r', 1500);
     this.elChase.textContent = this.chaseText();
     return true;
