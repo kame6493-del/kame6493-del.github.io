@@ -28,7 +28,7 @@ const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in wi
 const CELL = 50;                       // 列の幅(m)
 // 11/29 すぐに近い動き(持ち主「リアルタイムに相手が動いているのとか見れるように」): 動いている間、近く(20 m)に人がいれば 0.25 秒・遠くにだけいれば 1 秒・
 // 誰もいなければ 2.5 秒に 1 回。止まっている間は 15 秒に 1 回。ルールが前の形(0.9 秒に 1 回まで・新しい項目なし)の時は、断られたのを見て前の送り方に戻す(this.v2 = false)。
-const MOVE_NEAR_MS = 250, MOVE_FAR_MS = 1000, MOVE_MS = 2500, IDLE_MS = 15000, GAP_MS = 200, GAP_OLD_MS = 1000, NEAR_M = 20;
+const MOVE_NEAR_MS = 200, MOVE_FAR_MS = 670, MOVE_MS = 2500, IDLE_MS = 15000, GAP_MS = 200, GAP_OLD_MS = 1000, NEAR_M = 20;
 // 11/29 夕 アプリ(iOS・Android)は「殴る」を出さない・受けても見せない(年齢区分: Apple の表で「まれなアニメ・ファンタジーの暴力」は 9+。4+・IARC の一番下を保つ)。
 // shop/config.js の noPunch(make_www.py が書く)か ?nopunch=1。ブラウザ版は今のまま。警備員はグラウンドの立ち入りでは来る。
 export const NOPUNCH = (() => { try { return /[?&]nopunch=1/.test(location.search) || !!(window.IPPOME_APP && window.IPPOME_APP.noPunch); } catch (e) { return false; } })();
@@ -334,13 +334,14 @@ class Peer {
     }
     if (first) this.seenE = D.eq;
   }
-  delay() { return Math.max(350, Math.min(DELAY_MS, this.gapAvg * 1.35 + 80)); }
+  // 11/29 夜 持ち主「オンラインの人はリアルタイムで良い感じに動いているのが見れるように」: 新しい送り方(0.2〜0.25 秒ごと)の人は 0.2〜0.3 秒遅れでつなぎ、足りない所は速さで先読み
+  delay() { return this.d.j != null && !params.has('oldlerp') ? 200 : Math.max(350, Math.min(DELAY_MS, this.gapAvg * 1.35 + 80)); }   // 新しい送り方の人は 0.2 秒遅れ + 速さで先読み
   sample(now) {
     const B = this.buf, rt = now - this.delay();
     if (!B.length) return null;
     // 届いた一番新しい位置より先: 前の速さで少し先を読む(0.5 秒まで)
     if (B.length >= 2 && rt > B[B.length - 1].lt) {
-      const a = B[B.length - 2], b = B[B.length - 1], dt = (b.lt - a.lt) / 1000, ahead = Math.min(0.5, (rt - b.lt) / 1000);
+      const a = B[B.length - 2], b = B[B.length - 1], dt = (b.lt - a.lt) / 1000, ahead = Math.min(this.d.j != null ? Math.min(1.0, this.gapAvg / 1000 + 0.25) : 0.5, (rt - b.lt) / 1000);   // 先読みは 届く間 + 0.25 秒まで(その先は止まって待つ。次が届けば なめらかにつなぐ)
       if (dt > 0 && dt < 3.5) {
         const vx = (b.x - a.x) / dt, vz = (b.z - a.z) / dt, v = Math.hypot(vx, vz);
         if (v > 0.3 && v < 12) return { x: b.x + vx * ahead, y: b.y, z: b.z + vz * ahead, h: Math.atan2(-vx, -vz), a: b.a, v };
@@ -491,7 +492,7 @@ class Online {
   maybeSend(now, extra) {
     if (!this.uid || this.sendBusy || now < (this.sendAt || 0)) { if (extra) this.queued = Object.assign(this.queued || {}, extra); return; }
     const s = this.state(), L = this.last;
-    const moved = Math.hypot(s.x - L.x, s.z - L.z) > 0.25 || Math.abs(angDiff(s.h, L.h)) > 0.35 || s.a !== L.a;
+    const moved = Math.hypot(s.x - L.x, s.z - L.z) > 0.25 || Math.abs(angDiff(s.h, L.h)) > 0.35 || s.a !== L.a || Math.abs((s.y || 0) - (L.y || 0)) > 0.3;   // 11/29 夜 その場のジャンプも送る
     const ex = extra || this.queued;
     const SO = window.__social, j = SO && SO.chased ? 1 : 0;
     // 近くの人が多いほど間をあける(受ける量は 人数 × 回数。混んだ所で通信量が増えすぎないように): 4 人まで 0.25 秒・8 人 0.4 秒・14 人 0.6 秒・それより多いと 0.8 秒
