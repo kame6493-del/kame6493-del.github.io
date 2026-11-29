@@ -405,7 +405,7 @@ class Online {
       + `<a class="full" href="${TERMS_URL}" target="_blank" rel="noopener">決まりの全文を読む(日本語・English・한국어)</a>`
       + '<button type="button" class="ok">同意して入る</button><button type="button" class="ng">同意しない(1 人で遊ぶ)</button></div>';
     const st = document.createElement('style'); st.textContent = `#onlTerms{position:fixed;inset:0;z-index:71;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
-#onlTerms .bx{width:min(380px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#0d1a33;color:#fff;border:2px solid #d9b84a;border-radius:16px;padding:16px;font:600 13px/1.6 "Hiragino Sans","Yu Gothic",sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#onlTerms .bx{width:min(380px,100%);max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);-webkit-overflow-scrolling:touch;overflow:auto;background:#0d1a33;color:#fff;border:2px solid #d9b84a;border-radius:16px;padding:16px;font:600 13px/1.6 "Hiragino Sans","Yu Gothic",sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 #onlTerms b{display:block;text-align:center;font:900 17px/1.4 "Hiragino Sans","Yu Gothic",sans-serif;color:#ffd65a}#onlTerms .s{margin:4px 0 8px;color:#cfd8ea;font-size:12px;text-align:center}
 #onlTerms ul{margin:0 0 10px;padding-left:1.2em}#onlTerms li{margin:0 0 4px}#onlTerms .full{display:block;text-align:center;color:#9fd2ff;font-size:12px;margin-bottom:10px}
 #onlTerms .ok{width:100%;height:42px;border-radius:10px;border:0;background:linear-gradient(#ffd65a,#f0a91a);color:#3a2300;font:900 15px sans-serif;cursor:pointer}
@@ -457,7 +457,7 @@ class Online {
       + '<input type="text" maxlength="8" placeholder="' + NONAME + '" aria-label="名前" enterkeyhint="done" autocomplete="off"><div class="er"></div>'
       + '<button type="button" class="ok">この名前で入る</button><button type="button" class="sk">とばす</button></div>';
     const st = document.createElement('style'); st.textContent = `#onlNameAsk{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding-top:max(60px,12vh)}
-#onlNameAsk .bx{width:min(340px,calc(100vw - 32px));background:#0d1a33;color:#fff;border:2px solid #d9b84a;border-radius:16px;padding:16px;font:600 14px/1.6 "Hiragino Sans","Yu Gothic",sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#onlNameAsk .bx{width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 24px - max(60px,12vh));overflow:auto;background:#0d1a33;color:#fff;border:2px solid #d9b84a;border-radius:16px;padding:16px;font:600 14px/1.6 "Hiragino Sans","Yu Gothic",sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)}
 #onlNameAsk b{font:900 17px/1.4 "Hiragino Sans","Yu Gothic",sans-serif;color:#ffd65a}#onlNameAsk p{margin:6px 0 10px;font-size:12.5px;color:#cfd8ea}
 #onlNameAsk input{width:100%;box-sizing:border-box;height:42px;border-radius:10px;border:2px solid #7fa3d9;padding:0 10px;font:700 17px sans-serif}
 #onlNameAsk .er{min-height:18px;color:#ff9a9a;font-size:12px;margin:4px 0}
@@ -843,6 +843,14 @@ class Online {
 body.touch #onl{top:38%}
 body.touch #onl .ob{width:44px;height:44px;font-size:20px;line-height:40px}
 body.replayOn #onl,body.photo #onl{display:none!important}
+/* 11/29 夜 持ち主「途切れているところあるので修正して」: スマホの横向き(高さが低い)は、右の列(投げる・しまう・捨てる・ジャンプ)に身ぶりのボタンと人数の札が重なって字が隠れていた。
+   身ぶり・人数は 右上の 視点/一時停止 の左に横 1 列で。チャットは左上の点数板に重なっていたので小さな地図の右へ。お金の札は左の目標の札に重なっていたので下の左(スティックの右)へ */
+@media (orientation:landscape) and (max-height:520px){
+  body.touch #onl{top:calc(max(8px,env(safe-area-inset-top)) + 40px);transform:none;right:calc(max(12px,env(safe-area-inset-right)) + 136px);flex-direction:row;align-items:center;gap:6px}
+  body.touch #onl .ob{width:40px;height:40px;font-size:18px;line-height:36px}
+  body.touch #chat{left:calc(max(8px,env(safe-area-inset-left)) + 124px)!important;top:calc(max(8px,env(safe-area-inset-top)) + 104px)!important}
+  body.touch #fpWallet.fpLow{left:calc(max(20px,env(safe-area-inset-left)) + 150px);bottom:max(12px,env(safe-area-inset-bottom))}
+}
 #onlOpt .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 #onlOpt input{flex:1;min-width:120px;height:38px;border-radius:10px;border:2px solid #8fb2e8;background:#fff;color:#12305e;padding:0 10px;font:700 15px sans-serif}
 #onlOpt .who{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(18,48,94,.18);font:700 14px sans-serif;color:#12305e}
@@ -957,6 +965,10 @@ function sanitize(d) {
   return o;
 }
 
+// 11/29 夜: PC で決まり/名前の窓が出ている間に画面がマウスを捕まえる(pointer lock)と、矢印が消えて「同意して入る」が押せず先へ進めない。
+//   窓が出ている間は捕まえを外す
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement && (document.getElementById('onlTerms') || document.getElementById('onlNameAsk'))) { try { document.exitPointerLock(); } catch (e) { /* */ } } });
+setInterval(() => { if (document.pointerLockElement && (document.getElementById('onlTerms') || document.getElementById('onlNameAsk'))) { try { document.exitPointerLock(); } catch (e) { /* */ } } }, 500);
 let inst = null;
 if (!params.has('noonline')) {
   inst = new Online();
