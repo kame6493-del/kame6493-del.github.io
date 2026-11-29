@@ -436,7 +436,7 @@ class StandCatch {
     if (!fp.spend(TIX.price)) { fp.closeSheet(); fp.say('お金が足りません', null, { must: true }); return false; }
     this.tix.n++; this.tix.bought++; ls.set('r4walk.sc.tix', this.tix);
     fp.closeSheet(); fp.say('ボールが飛んでくる券を買った', '客席で「券を使う」(PC は B)', { must: true, ms: 2600 });
-    if (fp.h.sound.sfx) fp.h.sound.sfx('base_step', { gain: 0.3, rate: 1.5 });
+    // 11/29 夜 持ち主「ポン!って音おかしいから全部なくして」: 券を買った時の高い「ポン」はやめた
     return true;
   }
   tixRow() {
