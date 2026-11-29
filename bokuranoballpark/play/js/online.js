@@ -65,6 +65,18 @@ export const STAMPS = [
 ];
 export const NONAME = '名無しの野球好き';
 const BAD = /(死ね|しね|氏ね|殺す|ころす|ちんこ|ちんぽ|まんこ|セックス|せっくす|うんこ|きちがい|キチガイ|ガイジ|がいじ|fuck|shit|nigger|sex|porn|bitch|https?|www|\.com|line|ライン|ツイッター|インスタ|lineid)/i;
+// 名前の小窓の確かめ(なりすまし・汚い言葉・個人の情報・記号)。通れば { ok, name }
+const IMPERSONATE = /(運営|公式|管理人|管理者|スタッフ|ゆるすたじお|ユルスタジオ|yuru|official|admin|staff|gm|モデレーター|サポート)/i;
+export function nameOk(v) {
+  const raw = String(v || '').normalize('NFKC').trim();
+  if (!raw) return { ok: false, why: '名前を入れてください(とばすこともできます)' };
+  if (/[@＠<>&"'`\/{}\[\]#:;=]|https?|www\.|\.com/i.test(raw)) return { ok: false, why: '記号や URL は使えません' };
+  if (/\d{4,}/.test(raw)) return { ok: false, why: '数字の並び(電話番号など)は使えません' };
+  if (IMPERSONATE.test(raw.replace(/\s/g, ''))) return { ok: false, why: '運営・公式などと まぎらわしい名前は使えません' };
+  try { const C = window.__chat && window.__chat.checkOut; if (C) { const r = C(raw); if (!r.ok && (r.why === 'bad' || r.why === 'personal')) return { ok: false, why: r.why === 'bad' ? 'その言葉は使えません' : '個人の情報らしき物は使えません' }; } } catch (e) { /* */ }
+  const n = cleanName(raw); if (n === NONAME) return { ok: false, why: 'その名前は使えません' };
+  return { ok: true, name: n };
+}
 export function cleanName(n) {
   let s = String(n || '').normalize('NFKC').replace(/[^\p{L}\p{N}\p{M} ー・-]/gu, '').replace(/\s+/g, ' ').trim();
   s = [...s].slice(0, 8).join('');
@@ -406,8 +418,35 @@ class Online {
     this.render(dt, now);
   }
   colOf(x) { return Math.max(-100, Math.min(100, Math.floor(x / CELL))); }
+  // 11/29 夜 持ち主「入る時名前を入力するようにしてください」: 名前がまだ無い人に、初めて球場に入った時 1 回だけ名前の小窓を出す(とばすも小さく残す)。
+  //   決まり: 8 字まで・記号なし(cleanName)・汚い言葉と個人の情報(チャットと同じ確かめ)・なりすまし(運営・公式・YURU など)は使えない。あとで一時停止の「ほかの人」から変えられる
+  askName() {
+    if (this.S.name || this.S.askedName || params.has('noaskname') || document.getElementById('onlNameAsk')) return;
+    const el = document.createElement('div'); el.id = 'onlNameAsk';
+    el.innerHTML = '<div class="bx"><b>名前を決めてください</b><p>同じ球場のほかの人に、頭の上・チャット・場内放送で見える名前です(8 字まで)。</p>'
+      + '<input type="text" maxlength="8" placeholder="' + NONAME + '" aria-label="名前" enterkeyhint="done" autocomplete="off"><div class="er"></div>'
+      + '<button type="button" class="ok">この名前で入る</button><button type="button" class="sk">とばす</button></div>';
+    const st = document.createElement('style'); st.textContent = `#onlNameAsk{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding-top:max(60px,12vh)}
+#onlNameAsk .bx{width:min(340px,calc(100vw - 32px));background:#0d1a33;color:#fff;border:2px solid #d9b84a;border-radius:16px;padding:16px;font:600 14px/1.6 "Hiragino Sans","Yu Gothic",sans-serif;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#onlNameAsk b{font:900 17px/1.4 "Hiragino Sans","Yu Gothic",sans-serif;color:#ffd65a}#onlNameAsk p{margin:6px 0 10px;font-size:12.5px;color:#cfd8ea}
+#onlNameAsk input{width:100%;box-sizing:border-box;height:42px;border-radius:10px;border:2px solid #7fa3d9;padding:0 10px;font:700 17px sans-serif}
+#onlNameAsk .er{min-height:18px;color:#ff9a9a;font-size:12px;margin:4px 0}
+#onlNameAsk .ok{width:100%;height:42px;border-radius:10px;border:0;background:linear-gradient(#ffd65a,#f0a91a);color:#3a2300;font:900 15px sans-serif;cursor:pointer}
+#onlNameAsk .sk{margin-top:8px;background:none;border:0;color:#9fb2d4;font-size:12px;text-decoration:underline;cursor:pointer}`;
+    el.appendChild(st); document.body.appendChild(el);
+    for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'keyup']) el.addEventListener(ev, (e) => e.stopPropagation(), ev === 'touchstart' ? { passive: true } : undefined);
+    const inp = el.querySelector('input'), er = el.querySelector('.er');
+    const fp = app() && app().freeplay; try { if (fp && fp.h && fp.h.setOverlay) fp.h.setOverlay(true); if (fp && fp.h && fp.h.releasePointer) fp.h.releasePointer(); } catch (e) { /* */ }
+    const close = () => { el.remove(); this.S.askedName = true; saveSetting(this.S); try { if (fp && fp.h && fp.h.setOverlay) fp.h.setOverlay(false); } catch (e) { /* */ } };
+    const ok = () => { const r = nameOk(inp.value); if (!r.ok) { er.textContent = r.why; return; } this.setName(r.name); close(); };
+    el.querySelector('.ok').addEventListener('click', (e) => { e.stopPropagation(); ok(); });
+    el.querySelector('.sk').addEventListener('click', (e) => { e.stopPropagation(); close(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } });
+    setTimeout(() => { try { inp.focus(); } catch (e) { /* */ } }, 50);
+  }
   async enter() {
     const base = app().ui.app.stadium || 'koshien';
+    this.askName();
     this.active = true; this.room = base; this.picking = true;
     this.last.t = 0; this.forceSend = true;
     try { const a = await token(); const r = await this.pickRoom(base, a); if (this.active) this.room = r; this.uid = a.uid; } catch (e) { this.retryAt = Date.now() + 30000; this.uid = null; setTimeout(() => { if (this.active && !this.uid) { this.active = false; } }, 30000); }
@@ -838,6 +877,6 @@ if (!params.has('noonline')) {
     stamp: (i) => inst.stamp(i), wave: () => inst.waveHand(), get group() { return inst.group; },
     // 11/29 チャット(js/chat.js)が同じログイン・同じ見えなくした人の一覧・同じ場面の判定を使う
     token: (force) => token(force), DB, ROOMS, NONAME, place: () => inst.place(), hidden: () => new Set(inst.S.hide || []),
-    EMOTES, NOPUNCH, emote: (e, o) => inst.emote(e, o), get v2() { return inst.v2; }, flash: (t) => inst.flash(t), poseEmote };
+    nameOk, askName: () => inst.askName(), EMOTES, NOPUNCH, emote: (e, o) => inst.emote(e, o), get v2() { return inst.v2; }, flash: (t) => inst.flash(t), poseEmote };
 }
 export default inst;
