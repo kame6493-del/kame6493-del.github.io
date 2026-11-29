@@ -290,8 +290,8 @@ class StandCatch {
     // 実況: ファウルは「スタンドの方へ」(foul_fly)と場内放送の「ファウルボールにご注意ください」、本塁打は defense.js の「伸びる・入った」に任せる
     if (!C.plan.fair) {
       if (s.voice) s.voice(['foul_fly'], { maxWait: 0.9 });
-      // 11/29 夜 持ち主「アナウンスがくどい」: 場内放送はやめた(?pa=1 で前のまま。実況の「スタンドの方へ」は残す)
-      if (/[?&]pa=1/.test(location.search) && s.paSay && (this._paT == null || performance.now() - this._paT > 25000)) { this._paT = performance.now(); s.paSay(Math.random() < 0.5 ? 'audio/pa/foul_caution.mp3' : 'audio/pa/foul_caution_2.mp3', 1.2); }
+      // 11/29 夜 持ち主「そもそも場内放送も要りません 場内放送が出るのはボールを取る権利を使った時だけにしてください」: 券(ボールが飛んでくる権利)の球の時だけ流す(?pa=1 で前のまま)
+      if ((C.why === 'ticket' || /[?&]pa=1/.test(location.search)) && s.paSay && (C.why === 'ticket' || this._paT == null || performance.now() - this._paT > 25000)) { this._paT = performance.now(); s.paSay(Math.random() < 0.5 ? 'audio/pa/foul_caution.mp3' : 'audio/pa/foul_caution_2.mp3', 1.2); }
     }
     // 11/26 持ち主「飛んで来たら変な文字要らない」: 券の球は文字を出さない(球・音・実況で分かる)。スタンドで捕るの 10 球だけ区画の名前を出す
     if (this.mode) { this.flash(K.name, 'in'); this.mode.lastKind = K.name; }
