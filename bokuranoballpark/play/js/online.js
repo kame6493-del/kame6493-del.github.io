@@ -1,6 +1,6 @@
 // 11/28 案3「球場にほかの人がいる」(持ち主 15 時「もっといい感じに進めて」)。docs/アプリ化の引き継ぎ.md の「11/28 球場にほかの人がいる」
 // 球場めぐり(歩く)・客席・観戦の間だけ、同じ球場にいるほかの人の選手が見える。ユニフォーム・グラブ・カードの枠(名札の縁)・称号がそのまま見える。
-// 文字のチャットは無い。決まったスタンプ 5 つと手を振るだけ。名前は短い表示名(使えない言葉は「名無しの野球好き」)。
+// 決まったスタンプ 5 つと手を振る。11/29 から文字のチャットは js/chat.js(球場ごと。同じログイン・同じ見えなくした人の一覧を使う)。名前は短い表示名(使えない言葉は「名無しの野球好き」)。
 // 仕組み: Firebase(らくがき運動会と同じ oekakirace)の Realtime Database を SDK なしの REST で使う(ブラウザ・iOS・Android で同じ)。
 //   置き場所 bokura_online/v1/{球場}/{匿名ログインの uid} = { t: サーバーの時刻, x y z: 位置, h: 向き, a: 姿(0 立つ・歩く 1 座る), k: 列(x を 50 m ごと),
 //                                                       n: 表示名, c: 見た目の id(グラブの色|柄|ユニフォーム|枠|称号), s: スタンプ, q: スタンプの番号, w: 手を振った番号 }
@@ -17,7 +17,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as Gear from './gear.js?v=1128q';   // 11/28 夜 道具ガチャ: 付けているグラブ(c の 6 つ目)の色とレア度の光
 
 const API_KEY = 'AIzaSyC4yXnCeOvQZarFHz-0KKk5_szykky3yJk';   // 公開してよい識別子(js/ranking.js と同じ)
-const DB = 'https://oekakirace-default-rtdb.asia-southeast1.firebasedatabase.app';
+const DB = (() => { const d = new URLSearchParams(location.search).get('onlinedb'); return d && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(d) ? d : 'https://oekakirace-default-rtdb.asia-southeast1.firebasedatabase.app'; })();   // ?onlinedb= は手元の試験のサーバーだけ
 const ROOT = 'bokura_online/v1';
 const AUTH_URL = 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + API_KEY;
 const TOKEN_URL = 'https://securetoken.googleapis.com/v1/token?key=' + API_KEY;
@@ -26,9 +26,28 @@ const K_SET = 'r4walk.online.v1';
 const params = new URLSearchParams(location.search);
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const CELL = 50;                       // 列の幅(m)
-const MOVE_MS = 2500, IDLE_MS = 15000, GAP_MS = 1000;
+// 11/29 すぐに近い動き(持ち主「リアルタイムに相手が動いているのとか見れるように」): 動いている間、近く(20 m)に人がいれば 0.25 秒・遠くにだけいれば 1 秒・
+// 誰もいなければ 2.5 秒に 1 回。止まっている間は 15 秒に 1 回。ルールが前の形(0.9 秒に 1 回まで・新しい項目なし)の時は、断られたのを見て前の送り方に戻す(this.v2 = false)。
+const MOVE_NEAR_MS = 250, MOVE_FAR_MS = 1000, MOVE_MS = 2500, IDLE_MS = 15000, GAP_MS = 200, GAP_OLD_MS = 1000, NEAR_M = 20;
+// 11/29 夕 アプリ(iOS・Android)は「殴る」を出さない・受けても見せない(年齢区分: Apple の表で「まれなアニメ・ファンタジーの暴力」は 9+。4+・IARC の一番下を保つ)。
+// shop/config.js の noPunch(make_www.py が書く)か ?nopunch=1。ブラウザ版は今のまま。警備員はグラウンドの立ち入りでは来る。
+export const NOPUNCH = (() => { try { return /[?&]nopunch=1/.test(location.search) || !!(window.IPPOME_APP && window.IPPOME_APP.noPunch); } catch (e) { return false; } })();
+export const EMOTES = [   // 身ぶり(e の番号 = 並びの番号。0 は使わない)。tgt: 相手に向けてする物。near: 相手との距離の上限(m)
+  null,
+  { k: 'hifive', t: 'ハイタッチ', i: '✋', tgt: true, near: 3 },
+  { k: 'shoulder', t: '肩を組む', i: '🤝', tgt: true, near: 3 },
+  { k: 'clap', t: '拍手', i: '👏' },
+  { k: 'point', t: '指さし', i: '👉', tgt: true, near: 30 },
+  { k: 'bow', t: 'お辞儀', i: '🙇' },
+  { k: 'guts', t: 'ガッツポーズ', i: '💪' },
+  { k: 'cheer', t: '一緒に応援', i: '📣' },
+  { k: 'punch', t: '殴る', i: '👊', tgt: true, near: 2.4, hidden: NOPUNCH },
+  { k: 'catch', t: 'ボールを掲げる', i: '⚾', hidden: true },
+  { k: 'fcatch', t: '打球を捕った', i: '⚾', hidden: true },     // 11/29 夜 グラウンドで打球を捕った(js/interfere.js。本人の試合ではアウト)
+  { k: 'hrcatch', t: 'ホームランボール', i: '⚾', hidden: true },  // 11/29 夜 客席でホームランボールを捕った(記念ボール)
+];
 const STALE_MS = 40000, CLEAN_MS = 125000;
-const DELAY_MS = 2800;                 // ほかの人の動きは 2.8 秒遅れで、届いた位置の間をなめらかにつなぐ
+const DELAY_MS = 2800;                 // 前の送り方(2.5 秒に 1 回)の人は 2.8 秒遅れで。11/29 から届く間の長さに合わせて 0.35 秒から(Peer.delay)
 const MAX_N = +(params.get('onlinemax') || (IS_TOUCH ? 8 : 12));
 const RADIUS = IS_TOUCH ? 40 : 50, FAR = 22, LABEL_FAR = 30;
 const ROOMS = ['koshien', 'dome', 'park', 'ring', 'railside', 'bowl', 'north', 'roof', 'bay', 'shore', 'grove', 'canal'];
@@ -190,8 +209,10 @@ function buildFigure(L) {
   root.add(near, far);
   // 11/28 夜 SR・SSR のグラブは手元に小さな光(絵はレア度ごとに 1 枚を全員で使う。近い時だけ)
   if (L.gearRar === 'SR' || L.gearRar === 'SSR') { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(L.gearRar), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending })); s.scale.setScalar(L.gearRar === 'SSR' ? 0.55 : 0.42); s.position.set(-0.04, -0.64, -0.02); armL.add(s); }
+  // 11/29 夜 捕った球(グラブの中の白い球。掲げる身ぶりの間だけ)
+  const ballM = new THREE.Mesh(paint(new THREE.SphereGeometry(0.037, 8, 6), 0xffffff), mat()); ballM.position.set(0.02, -0.7, -0.09); ballM.visible = false; armL.add(ballM);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.matrixAutoUpdate = true; } });
-  return { root, near, far, body, legL, legR, armL, armR };
+  return { root, near, far, body, legL, legR, armL, armR, ballM };
 }
 const GLOW_TX = {};
 function glowTex(r) {
@@ -239,6 +260,27 @@ function stampTex(i) {
 }
 const WAVE_I = -1;   // 手を振った時の吹き出し(👋)
 let WAVE_TX = null;
+const EMO_TX = {};
+function emoTex(e) {   // 身ぶりの吹き出し(絵文字 1 つ)。種類ごとに 1 枚を全員で使う
+  if (EMO_TX[e]) return EMO_TX[e];
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g = cv.getContext('2d');
+  g.fillStyle = EMOTES[e].k === 'punch' ? '#ffe1d6' : '#ffffff'; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
+  g.font = '72px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(EMOTES[e].i, 64, 70);
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.userData.shared = true; EMO_TX[e] = tx; return tx;
+}
+// 身ぶりの形(近い人の 5 つの部品を動かす)。E.t は始めてからの秒
+export function poseEmote(F, E) {
+  const k = EMOTES[E.e].k, t = E.t, s = Math.sin(t * 12);
+  if (k === 'hifive') { const up = Math.min(1, t * 5); F.armR.rotation.x = -2.9 * up; F.armR.rotation.z = 0.15; }
+  else if (k === 'shoulder') { F.armR.rotation.z = 1.75; F.armR.rotation.x = -0.3; }
+  else if (k === 'clap') { F.armL.rotation.x = -1.2; F.armR.rotation.x = -1.2; F.armL.rotation.z = -0.35 - s * 0.3; F.armR.rotation.z = 0.35 + s * 0.3; }
+  else if (k === 'point') { F.armR.rotation.x = -1.6; F.armR.rotation.z = 0.1; }
+  else if (k === 'bow') { F.near.rotation.x = 0.42 * Math.sin(Math.min(Math.PI, t * 1.6)); }
+  else if (k === 'guts') { F.armR.rotation.x = -2.6 - Math.max(0, Math.sin(t * 8)) * 0.4; F.armR.rotation.z = 0.5; }
+  else if (k === 'cheer') { F.armL.rotation.z = -2.6 - s * 0.25; F.armR.rotation.z = 2.6 + s * 0.25; F.armL.rotation.x = 0; F.armR.rotation.x = 0; }
+  else if (k === 'catch' || k === 'fcatch' || k === 'hrcatch') { F.armL.rotation.z = -2.7; F.armL.rotation.x = 0; if (F.ballM) F.ballM.visible = true; }   // 捕った球(グラブ)を高く掲げる。グラブに白い球
+  else if (k === 'punch') { const th = t < 0.18 ? t / 0.18 : Math.max(0, 1 - (t - 0.18) / 0.4); F.armR.rotation.x = -1.55 * th; F.armL.rotation.x = -1.3 * th; F.near.rotation.x = 0.15 * th; }   // 両手で突き飛ばす形(痛い表現は出さない)
+}
 function waveTex() {
   if (WAVE_TX) return WAVE_TX;
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g = cv.getContext('2d');
@@ -251,26 +293,43 @@ const _v = new THREE.Vector3();
 const hashJit = (a, b) => { let h = 7; for (const ch of String(a) + String(b)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 40000; };
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 class Peer {
-  constructor(uid) { this.uid = uid; this.d = {}; this.buf = []; this.F = null; this.phase = Math.random() * 6; this.wave = 0; this.bub = null; this.bubT = 0; this.seenQ = null; this.seenW = null; this.pos = new THREE.Vector3(); this.yaw = 0; this.speed = 0; this.dist = 1e9; this.lastRecv = 0; this.lt = 0; }
+  constructor(uid) { this.uid = uid; this.d = {}; this.buf = []; this.gapAvg = 2500; this.emo = null; this.hit = 0; this.F = null; this.phase = Math.random() * 6; this.wave = 0; this.bub = null; this.bubT = 0; this.seenQ = null; this.seenW = null; this.pos = new THREE.Vector3(); this.yaw = 0; this.speed = 0; this.dist = 1e9; this.lastRecv = 0; this.lt = 0; }
   apply(d, now, off) {
     const first = this.d.t == null;
     Object.assign(this.d, d);
     const D = this.d; this.lastRecv = now;
     if (!Number.isFinite(D.x) || !Number.isFinite(D.z)) return;
     const lt = Number.isFinite(D.t) && off != null ? D.t - off : now;   // サーバーの時刻を端末の時刻へ
-    if (!this.buf.length || lt > this.buf[this.buf.length - 1].lt + 1) this.buf.push({ lt, x: D.x, y: +D.y || 0, z: D.z, h: +D.h || 0, a: D.a | 0 });
-    if (this.buf.length > 6) this.buf.shift();
+    const prev = this.buf[this.buf.length - 1];
+    if (!prev || lt > prev.lt + 1) {
+      if (D.j != null && this.gapAvg > 400) this.gapAvg = 400;   // 11/29 からの人(j を送る)は細かく送ってくる
+      if (prev && (lt - prev.lt < 1500 || D.j == null) && lt - prev.lt < 4000) this.gapAvg += (Math.min(3000, lt - prev.lt) - this.gapAvg) * 0.3;   // 動いている間の届く間の長さ(止まっている間の 15 秒は数えない)
+      this.buf.push({ lt, x: D.x, y: +D.y || 0, z: D.z, h: +D.h || 0, a: D.a | 0 });
+    }
+    if (this.buf.length > 16) this.buf.shift();
     this.lt = lt;
     // スタンプ・手を振る(初めて見た時の値は昔の物なので出さない)
     if (first) { this.seenQ = D.q; this.seenW = D.w; }
     else {
       if (D.q != null && D.q !== this.seenQ) { this.seenQ = D.q; if (D.s >= 0 && D.s < STAMPS.length) this.pending = D.s; }
       if (D.w != null && D.w !== this.seenW) { this.seenW = D.w; this.pendingWave = true; }
+      if (D.eq != null && D.eq !== this.seenE && D.e >= 1 && D.e < EMOTES.length) { this.seenE = D.eq; if (!(NOPUNCH && EMOTES[D.e].k === 'punch')) this.newEmo = { e: D.e, o: D.o || '' }; }
     }
+    if (first) this.seenE = D.eq;
   }
+  delay() { return Math.max(350, Math.min(DELAY_MS, this.gapAvg * 1.35 + 80)); }
   sample(now) {
-    const B = this.buf, rt = now - DELAY_MS;
+    const B = this.buf, rt = now - this.delay();
     if (!B.length) return null;
+    // 届いた一番新しい位置より先: 前の速さで少し先を読む(0.5 秒まで)
+    if (B.length >= 2 && rt > B[B.length - 1].lt) {
+      const a = B[B.length - 2], b = B[B.length - 1], dt = (b.lt - a.lt) / 1000, ahead = Math.min(0.5, (rt - b.lt) / 1000);
+      if (dt > 0 && dt < 3.5) {
+        const vx = (b.x - a.x) / dt, vz = (b.z - a.z) / dt, v = Math.hypot(vx, vz);
+        if (v > 0.3 && v < 12) return { x: b.x + vx * ahead, y: b.y, z: b.z + vz * ahead, h: Math.atan2(-vx, -vz), a: b.a, v };
+      }
+      return { ...b, v: 0 };
+    }
     if (rt <= B[0].lt || B.length === 1) return { ...B[0], v: 0 };
     for (let i = B.length - 1; i > 0; i--) {
       const a = B[i - 1], b = B[i];
@@ -294,7 +353,7 @@ class Online {
     this.active = false; this.room = null; this.col = null; this.es = null; this.uid = null;
     this.off = null;            // サーバーの時刻 − 端末の時刻
     this.last = { t: 0, x: 0, z: 0, h: 0, a: -1, c: '', n: '' };
-    this.q = 0; this.w = 0; this.sendBusy = false; this.queued = null; this.backoff = 0; this.retryAt = 0; this.cleanT = 0;
+    this.q = 0; this.w = 0; this.eq = 0; this.v2 = null; this.sendBusy = false; this.queued = null; this.backoff = 0; this.retryAt = 0; this.cleanT = 0;
     this.shown = [];
     this.myWave = 0;
     this.css(); this.hud();
@@ -311,9 +370,11 @@ class Online {
   }
   name() { const n = cleanName(this.S.name); return n; }
   // いま出してよいか: 球場めぐり・客席・観戦(歩く・座る・乗り物・休む)の最中だけ。守備・打席・タイトルの間は出さない
-  want() {
+  want() { return !!this.S.on && this.place(); }
+  // 11/29 チャット(js/chat.js)も使う: 「表示する」の設定を見ずに、いまが球場めぐり・客席・観戦の場面か
+  place() {
     const A = app(); if (!A || !A.ui || !A.player) return false;
-    if (!this.S.on || document.hidden || params.has('noonline')) return false;
+    if (document.hidden || params.has('noonline')) return false;
     if (navigator.onLine === false) return false;
     const ui = A.ui, m = ui && ui.app ? ui.app.mode : null;
     if (!/^(walk|sit|drive|fprest)$/.test(m || '')) return false;
@@ -368,17 +429,28 @@ class Online {
     const s = this.state(), L = this.last;
     const moved = Math.hypot(s.x - L.x, s.z - L.z) > 0.25 || Math.abs(angDiff(s.h, L.h)) > 0.35 || s.a !== L.a;
     const ex = extra || this.queued;
-    const due = !L.t || this.forceSend || ex ? true : now - L.t >= (moved ? MOVE_MS : IDLE_MS);
-    if (!due || now - L.t < GAP_MS) return;
+    const SO = window.__social, j = SO && SO.chased ? 1 : 0;
+    // 近くの人が多いほど間をあける(受ける量は 人数 × 回数。混んだ所で通信量が増えすぎないように): 4 人まで 0.25 秒・8 人 0.4 秒・14 人 0.6 秒・それより多いと 0.8 秒
+    let nNear = 0; for (const p of this.peers.values()) if (p.dist < NEAR_M && now - p.lastRecv < STALE_MS) nNear++;   // 出している人(上限 12・8 人)より多くても数える
+    const any = this.shown.length > 0;
+    const nearMs = nNear <= 4 ? MOVE_NEAR_MS : nNear <= 8 ? 400 : nNear <= 14 ? 600 : 800;
+    const moveMs = this.v2 === false ? MOVE_MS : nNear ? nearMs : any ? MOVE_FAR_MS : MOVE_MS;
+    const due = !L.t || this.forceSend || ex || (j !== (L.j | 0) && this.v2 !== false) ? true : now - L.t >= (moved ? moveMs : IDLE_MS);
+    if (!due || now - L.t < (this.v2 === false ? GAP_OLD_MS : GAP_MS)) return;
     this.queued = null;
     const c = myLook(), n = this.name(), k = this.colOf(s.x);
     const full = !L.t;
-    const body = { t: { '.sv': 'timestamp' }, ...s, k };
+    const body = { t: { '.sv': 'timestamp' }, x: s.x, z: s.z, h: s.h };
+    if (full || Math.abs(s.y - (L.y || 0)) > 0.05) body.y = s.y;   // 変わった項目だけ送る
+    if (full || s.a !== L.a) body.a = s.a;
+    if (full || k !== L.k) body.k = k;
+    if (this.v2 !== false && (full || j !== (L.j | 0))) body.j = j;
     if (full || c !== L.c) body.c = c;
     if (full || n !== L.n) body.n = n;
     if (full) { body.c = c; body.n = n; }
     if (ex) Object.assign(body, ex);
-    this.write(body, full, now, { ...s, c, n });
+    if (this.v2 === false) { delete body.e; delete body.eq; delete body.o; delete body.j; }
+    this.write(body, full, now, { ...s, c, n, k, j });
   }
   async write(body, full, now, snap) {
     this.sendBusy = true; this.forceSend = false;
@@ -389,16 +461,28 @@ class Online {
       const txt = JSON.stringify(body); stats.bytesOut += txt.length;
       const t0 = Date.now();
       const r = await fetch(url, { method: full ? 'PUT' : 'PATCH', headers: { 'Content-Type': 'application/json' }, body: txt });
-      if (r.status === 401) { await token(true); throw new Error('401'); }
-      if (!r.ok) throw new Error('http ' + r.status);
+      if (r.status === 401) {
+        // Realtime Database はルールで断った時も 401(Permission denied)。ログインの切れ(Auth token is expired 等)と分ける
+        const tx = await r.text().catch(() => '');
+        if (/Permission denied/i.test(tx) && this.v2 !== true) { this.v2 = false; throw new Error('old-rules'); }
+        await token(true); throw new Error('401');
+      }
+      if (!r.ok) {
+        // 新しい項目(身ぶり・追われている印)や細かい送り方をルールが受けない(前のルールのまま)なら、前の送り方に戻す
+        if ((r.status === 400 || r.status === 403) && this.v2 !== true) { this.v2 = false; throw new Error('old-rules'); }
+        throw new Error('http ' + r.status);
+      }
+      if (this.v2 == null && body.j != null) this.v2 = true;
       if (full) { const j = await r.json(); if (j && Number.isFinite(j.t)) this.off = j.t - (t0 + Date.now()) / 2; }
       stats.writes++;
       if (this.active && this.room === room) { Object.assign(this.last, snap, { t: Date.now() }); this.backoff = 0; }
     } catch (e) {
       stats.writeFail++;
+      if (e && e.message === 'old-rules') { stats.oldRules = (stats.oldRules || 0) + 1; this.sendAt = Date.now() + GAP_OLD_MS; this.last.t = 0; this.last.c = ''; return; }
       this.backoff = Math.min(60000, (this.backoff || 1000) * 2);
       this.sendAt = Date.now() + this.backoff;   // 少し待ってから、行を丸ごと書き直す(消されていた時も戻る)
       this.last.t = 0; this.last.c = '';
+      if (body.eq != null && this.v2 !== false) this.queued = Object.assign(this.queued || {}, { e: body.e, eq: body.eq, o: body.o });
       if (body.q != null || body.w != null) this.queued = Object.assign(this.queued || {}, body.q != null ? { s: body.s, q: body.q } : {}, body.w != null ? { w: body.w } : {});
     } finally { this.sendBusy = false; }
   }
@@ -409,6 +493,17 @@ class Online {
     this.q = (Date.now() % 1000000000);
     this.maybeSend(Date.now(), { s: i, q: this.q });
     this.flash(STAMPS[i].t + ' を送りました');
+    return true;
+  }
+  // 11/29 身ぶり(ハイタッチ・肩を組む・拍手・指さし・お辞儀・ガッツポーズ・一緒に応援・殴る・ボールを掲げる)。o は相手の uid(いない時は '')
+  emote(e, o) {
+    if (!this.active || !(e >= 1 && e < EMOTES.length)) return false;
+    if (NOPUNCH && EMOTES[e].k === 'punch') return false;
+    if (this._emoT && Date.now() - this._emoT < 800) return false;
+    this._emoT = Date.now();
+    this.eq = (Date.now() % 1000000000);
+    if (this.v2 === false) return true;   // 前のルールのまま: 自分の画面だけ
+    this.maybeSend(Date.now(), { e, eq: this.eq, o: String(o || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40) });
     return true;
   }
   waveHand() {
@@ -449,6 +544,7 @@ class Online {
       if (!p) { if (!patch) { p = new Peer(uid); this.peers.set(uid, p); } else return; }
       else if (!patch) { p.d = {}; }
       p.apply(sanitize(d), now, this.off);
+      if (p.newEmo) { const E = p.newEmo; p.newEmo = null; p.emoQ = E; try { if (window.__social && window.__social.onEmote) window.__social.onEmote(p, E.e, E.o); } catch (er) { /* 受け手の誤りで止めない */ } }
     };
     if (path === '/') {
       if (kind === 'put') { const seen = new Set(); for (const [u, d] of Object.entries(data || {})) { seen.add(u); upd(u, d, false); } for (const u of [...this.peers.keys()]) if (!seen.has(u)) this.drop(u); }
@@ -520,8 +616,21 @@ class Online {
         const sw = Math.min(1, p.speed / 3) * 0.62;
         F.legL.rotation.x = sit ? -1.45 : Math.sin(p.phase) * sw; F.legR.rotation.x = sit ? -1.45 : -Math.sin(p.phase) * sw;
         F.armL.rotation.x = sit ? -0.5 : -Math.sin(p.phase) * sw * 0.7; F.armR.rotation.x = sit ? -0.5 : Math.sin(p.phase) * sw * 0.7;
-        F.armR.rotation.z = 0;
+        F.armR.rotation.z = 0; F.armL.rotation.z = 0; F.near.rotation.x = 0; F.near.position.z = 0; if (F.ballM) F.ballM.visible = false;
         if (p.wave > 0) { F.armR.rotation.z = 2.6 + Math.sin(p.wave * 13) * 0.35; F.armR.rotation.x = 0; }
+        if (p.emo) poseEmote(F, p.emo);
+        if (p.hit > 0) { const k = p.hit / 0.7; F.near.rotation.x = -0.4 * Math.sin(k * Math.PI); F.armL.rotation.z = -1.1 * k; F.armR.rotation.z = 1.1 * k; F.near.position.z = (1 - k) * 0.6; }   // 押されてよろける(後ろへ)
+      }
+      if (p.hit > 0) p.hit = Math.max(0, p.hit - dt);
+      if (p.emoQ) {
+        const E = p.emoQ; p.emoQ = null; p.emo = { e: E.e, o: E.o, t: 0, dur: EMOTES[E.e].k === 'punch' ? 0.7 : /catch$/.test(EMOTES[E.e].k) ? 3.0 : 2.4 }; this.bubble(p, 'e' + E.e);
+        if (EMOTES[E.e].k === 'punch') { const v = this.peers.get(E.o); if (v) v.hit = 0.7; }
+      }
+      if (p.emo) {
+        p.emo.t += dt;
+        const tq = p.emo.o ? (p.emo.o === this.uid ? A.player.pos : (this.peers.get(p.emo.o) && this.peers.get(p.emo.o).F ? this.peers.get(p.emo.o).pos : null)) : null;
+        if (tq) p.yaw += angDiff(Math.atan2(-(tq.x - p.pos.x), -(tq.z - p.pos.z)), p.yaw) * Math.min(1, dt * 12);   // 相手の方を向く
+        if (p.emo.t > p.emo.dur) p.emo = null;
       }
       if (p.wave > 0) p.wave = Math.max(0, p.wave - dt);
       if (p.pendingWave) { p.pendingWave = false; p.wave = 2.2; this.bubble(p, WAVE_I); }
@@ -543,8 +652,8 @@ class Online {
   bubble(p, i) {
     const F = p.F; if (!F) return;
     if (p.bub) { F.root.remove(p.bub); p.bub.material.dispose(); }
-    const sq = i === WAVE_I;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sq ? waveTex() : stampTex(i), depthWrite: false, transparent: true, depthTest: false }));
+    const emo = typeof i === 'string' && i[0] === 'e', sq = i === WAVE_I || emo;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emo ? emoTex(+i.slice(1)) : sq ? waveTex() : stampTex(i), depthWrite: false, transparent: true, depthTest: false }));
     sp.userData.w = sq ? 0.55 : 1.0; sp.userData.sq = sq;
     sp.position.y = 2.62; sp.renderOrder = 6; sp.scale.set(0.01, 0.01, 1);
     F.root.add(sp); p.bub = sp; p.bubT = 0;
@@ -631,7 +740,7 @@ body.replayOn #onl,body.photo #onl{display:none!important}
     o.innerHTML = '<div class="lab"><i class="li li-eye"></i>ほかの人(オンライン)</div><div class="seg"><button type="button" data-v="on">表示する</button><button type="button" data-v="off">表示しない</button></div>'
       + '<div class="row"><input type="text" maxlength="8" placeholder="' + NONAME + '" aria-label="表示名"><button type="button" data-a="name">名前を決める</button></div>'
       + '<div class="list"></div><div class="row"><button type="button" data-a="unhide" class="hide">見えなくした人を戻す</button></div>'
-      + '<small>文字のチャットはありません。送るのは 位置・見た目・スタンプ・表示名(8 字まで)だけで、端末ごとの乱数の番号を使います。守備の試合の間は出ません。表示しない を選ぶと、自分も送りません。</small>';
+      + '<small>送るのは 位置・見た目・スタンプ・表示名(8 字まで)だけで、端末ごとの乱数の番号を使います。守備の試合の間は出ません。表示しない を選ぶと、自分も送りません。見えなくした人は チャットの発言も出ません。</small>';
     const hud = document.getElementById('hudOpt');
     if (hud && hud.parentNode === sheet) hud.after(o); else { const tm = document.getElementById('times'), at = tm && tm.closest('.opt'); sheet.insertBefore(o, at && at.parentNode === sheet ? at : null); }
     const inp = o.querySelector('input');
@@ -677,7 +786,8 @@ body.replayOn #onl,body.photo #onl{display:none!important}
 // 受けた行は決まった形だけ残す(ルールで弾いているが、念のため)
 function sanitize(d) {
   const o = {}, num = (k, lo, hi) => { if (d[k] != null && Number.isFinite(+d[k]) && +d[k] >= lo && +d[k] <= hi) o[k] = +d[k]; };
-  num('t', 0, 1e14); num('x', -2000, 2000); num('y', -300, 600); num('z', -2000, 2000); num('h', -7, 7); num('a', 0, 3); num('k', -100, 100); num('s', 0, STAMPS.length - 1); num('q', 0, 1e9); num('w', 0, 1e9);
+  num('t', 0, 1e14); num('x', -2000, 2000); num('y', -300, 600); num('z', -2000, 2000); num('h', -7, 7); num('a', 0, 3); num('k', -100, 100); num('s', 0, STAMPS.length - 1); num('q', 0, 1e9); num('w', 0, 1e9); num('e', 0, 15); num('eq', 0, 1e9); num('j', 0, 1);
+  if (typeof d.o === 'string' && /^[A-Za-z0-9]{0,40}$/.test(d.o)) o.o = d.o;
   if (typeof d.n === 'string') o.n = d.n.slice(0, 10);
   if (typeof d.c === 'string' && /^[a-z0-9_|]{0,80}$/.test(d.c)) o.c = d.c;
   return o;
@@ -690,6 +800,9 @@ if (!params.has('noonline')) {
     peers: () => [...inst.peers.values()].map((p) => ({ uid: p.uid, n: cleanName(p.d.n), c: p.d.c, dist: Math.round(p.dist * 10) / 10, shown: inst.shown.includes(p), visible: !!(p.F && p.F.root.visible), near: !!(p.F && p.F.near.visible), bub: !!p.bub, wave: p.wave > 0, a: p.d.a })),
     get active() { return inst.active; }, get uid() { return inst.uid; }, get room() { return inst.room; }, get col() { return inst.col; }, get off() { return inst.off; },
     setting: () => ({ ...inst.S }), setOn: (v) => { inst.S.on = !!v; saveSetting(inst.S); if (!v) inst.leave(); }, setName: (n) => inst.setName(n), hideUid: (u) => { inst.S.hide = [...new Set([...(inst.S.hide || []), u])]; saveSetting(inst.S); }, unhideAll: () => { inst.S.hide = []; saveSetting(inst.S); },
-    stamp: (i) => inst.stamp(i), wave: () => inst.waveHand(), get group() { return inst.group; } };
+    stamp: (i) => inst.stamp(i), wave: () => inst.waveHand(), get group() { return inst.group; },
+    // 11/29 チャット(js/chat.js)が同じログイン・同じ見えなくした人の一覧・同じ場面の判定を使う
+    token: (force) => token(force), DB, ROOMS, NONAME, place: () => inst.place(), hidden: () => new Set(inst.S.hide || []),
+    EMOTES, NOPUNCH, emote: (e, o) => inst.emote(e, o), get v2() { return inst.v2; }, flash: (t) => inst.flash(t), poseEmote };
 }
 export default inst;
