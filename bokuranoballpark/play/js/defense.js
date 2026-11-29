@@ -78,6 +78,8 @@ const REACT = 0.25;         // 打った瞬間から動き出すまで(秒)
 // ?oldai=1 で前の形(試験の前後比べ用)
 const COVFIX_OFF = typeof location !== 'undefined' && /[?&]oldai=1/.test(location.search);
 const AICOMMIT_OFF = typeof location !== 'undefined' && /[?&]oldcommit=1/.test(location.search);   // 11/28 比べる用: CPU の送球の予約が 2 つ重なる直しを外す
+const DPSTEP_OFF = typeof location !== 'undefined' && /[?&]olddpstep=1/.test(location.search);   // 11/29 夜 比べる用: 併殺の二塁を踏まずに一塁へ投げていた前の形
+const HOMEPICK_OFF = typeof location !== 'undefined' && /[?&]oldhomepick=1/.test(location.search);   // 11/29 夜 比べる用: バックホームの送球先の直しの前の形
 const HOMEFIX_OFF = typeof location !== 'undefined' && /[?&]oldhome=1/.test(location.search);   // 11/28 比べる用: 直す前の捕手(本塁で持たずに投げる・カバーの自分を見ない)
 // 11/27 夜 持ち主の直し(fix1127b): ?oldiff=1 インフィールドフライの走者を前の形に / ?oldpick=1 止まった球を拾い直した時の「直接捕球」の判定を前の形に / ?oldtalk=1 実況の「抜けた」「セーフ」を前の形に
 const OLDIFF = typeof location !== 'undefined' && /[?&]oldiff=1/.test(location.search);
@@ -2763,7 +2765,7 @@ export class Defense {
     const me = this.ctx.player.pos;
     const sp = POS[this.my].of ? 32 : 28;
     const runners = [this.batterRunner, ...this.runners].filter((r) => r && !r.out && !r.scored && (r.run || !r.done) && !r.returning);
-    const can = [];
+    const can = []; let mg = null;
     for (const r of runners) {
       // 11/22 刺せる塁は、走者がまだ着いていない次の塁(from + 1)と、目指している塁(to)。フォースは次の塁だけ、目指す塁(その先)はタッチ。
       // 前は to だけを見てフォースにしていたので、ゴロが抜けると見て最初から三塁を目指す一塁走者がいると、一塁走者・0〜1 アウトのゴロでも送球先が三塁になっていた
@@ -2777,15 +2779,21 @@ export class Defense {
         const ck = this.cover[1], F = this.fig[ck], dd = Math.hypot(F.root.position.x - BASEP[1].x, F.root.position.z - BASEP[1].z);
         tb = Math.max(tb, dd < 1.0 ? 0 : ((F.spd || 0) > 3 ? dd / Math.max(F.spd, 6) : 0.15 + this.runTime(dd, VMAX[ck] || AI_SPEED)) + 0.1);
       }
-      if (tb < eta && ((tgt === nx && this.forcedNow(r)) || 27.43 - r.dist <= R.TAG_REACH + RUN_SPEED * tb)) can.push(tgt);
+      if (tb < eta && ((tgt === nx && this.forcedNow(r)) || 27.43 - r.dist <= R.TAG_REACH + RUN_SPEED * tb)) { can.push(tgt); (mg = mg || {})[tgt] = eta - tb; }
+      // 11/29 夜 レビュー「バックホームなのに三塁走者を刺さずファーストに投げて失点」: 本塁へ向かう走者は、送球が先に着くなら(タッチの間 0.15 秒を見て)いつでも本塁が正解。
+      //   前は走者が本塁の 8 m(TAG_REACH)の中に来ている時だけ数えていて、余裕で刺せる時ほど案内が一塁を指していた(走者は三塁へ戻るか挟まれる = 点は入らない)
+      else if (!HOMEPICK_OFF && tgt === 0 && tb < eta - 0.15) { can.push(0); (mg = mg || {})[0] = eta - tb; }
       }
     }
     // 帰塁中の走者(フライで離れた)は元の塁へ投げればアウト
     for (const r of this.runners) if (r.returning && !r.out) { const tb = Math.hypot(BASEP[r.from].x - me.x, BASEP[r.from].z - me.z) / sp + 0.15; if (tb < r.dist / RUN_SPEED) can.push(r.from); }
     if (can.length) {
       const order = [0, 3, 2, 1];
-      const best = order.find((b) => can.includes(b));
+      let best = order.find((b) => can.includes(b));
+      // 11/29 夜 2 アウトは一番確実な所(余裕の大きい塁)。どこでアウトを取っても 3 つ目で、封殺なら点も入らない
+      if (!HOMEPICK_OFF && this.g.outs + (pl.outs || 0) >= 2 && mg && can.length > 1) best = can.slice().sort((a, b) => (mg[b] ?? 0) - (mg[a] ?? 0))[0];
       const ok = [best];
+      if (!HOMEPICK_OFF && this.g.outs + (pl.outs || 0) >= 2) for (const b of can) if (!ok.includes(b)) ok.push(b);
       if (best === 2 && can.includes(1)) ok.push(1);
       if (best === 3 && can.includes(2) && can.includes(1)) ok.push(2);   // 一・二塁のゴロ: 三塁のフォースが一番前でも、二塁→一塁の併殺も正解
       if (POS[this.my].of) ok.push(5);
@@ -2889,6 +2897,23 @@ export class Defense {
         if (home && d0 < ((k === 'C' || this.cover[0] === k) ? 22 : 6) && this.runTime(Math.max(0, d0 - 0.6), VMAX[k] || AI_SPEED) + 0.1 < this.runnerETA(home, 0) + 0.3) {
           (this._homeStep = this._homeStep || []).push({ from: k, d: +d0.toFixed(1) }); if (this._homeStep.length > 200) this._homeStep.shift();
           pl.aiStep = 0; pl.aiThinking = true; F.target = BASEP[0].clone(); return;
+        }
+      }
+      // 11/29 夜 レビュー「ゲッツーでショートに投げたら 2 塁を踏まずに一塁へ投げた」: 二塁(など)への送球を塁の少し手前(1.2 m より外)で捕ると、
+      //   捕ったこまの送球の決め直しで「二塁は間に合わない」と見て、踏まずに一塁へ投げていた。フォースの走者がまだ着いていない塁が近く(8 m)にあり、
+      //   走者より先に踏めるなら、まず踏んでから(tagPlay の aiStep → 踏んだら決め直して一塁へ)。自分で捕った遊撃手・二塁手が二塁の近くなら同じく自分で踏む(?olddpstep=1 で前の形)
+      if (!DPSTEP_OFF) {
+        let sb = null, sbt = 1e9;
+        for (const r of runners) {
+          if (r.returning || !(r.isBatter ? r.from === 0 : (r.run && !r.done)) || !this.forcedNow(r)) continue;
+          const b = (r.from + 1) % 4; if (b === 0 || b === 1 || (pl.tagged && pl.tagged[b])) continue;   // 一塁は前からの形(一塁手が自分で踏む・selfFirst)
+          const dd = Math.hypot(fp.x - BASEP[b].x, fp.z - BASEP[b].z); if (dd > 8 || dd < 0.85) continue;
+          const mine = this.runTime(Math.max(0, dd - 0.5), VMAX[k] || AI_SPEED) + 0.05, theirs = this.runnerETA(r, b);
+          if (mine < theirs && (sb == null || b > sb)) { sb = b; sbt = mine; }
+        }
+        if (sb != null) {
+          (this._dpStep = this._dpStep || []).push({ from: k, base: sb, t: +sbt.toFixed(2) }); if (this._dpStep.length > 200) this._dpStep.shift();
+          pl.aiStep = sb; pl.aiThinking = true; F.target = BASEP[sb].clone(); F.prep = null; return;
         }
       }
       for (const r of runners) {
@@ -3001,6 +3026,19 @@ export class Defense {
       // 11/28 満塁のゴロで、遊撃手が本塁へ投げると決めた後にそばを走る走者を追い、決め直した三塁への送球も予約され、本塁へ投げた球が 0.2 秒後に三塁へ投げ直されていた(tools/homedp_1128.py)。
       //   投げる時に、まだ自分が球を持っていて、自分の決めた送球の時だけ投げる
       if (!AICOMMIT_OFF && (pl.holder !== k || pl.aiTok !== aiTok)) return;
+      // 11/29 夜 レビュー「バックホームなのに一塁へ」: 投げると決めた後に三塁走者が本塁へ走り出した(送球の構えの間に)。2 アウト未満で、本塁で刺せる見込みがあるなら、
+      //   投げる前に本塁へ切り替える(1 プレーに 1 回。本物の内野手も三塁走者を目で見てから投げる)
+      if (!HOMEPICK_OFF && target !== 0 && target !== 'cut' && !farOut && !pl.homeLook && this.g && this.g.outs + (pl.outs || 0) < 2) {
+        const hr = runners.concat([this.batterRunner, ...this.runners]).find((r) => r && !r.isBatter && !r.out && !r.scored && !r.returning && r.run && !r.done && r.to % 4 === 0 && r.from === 3 && pl.t >= (r.startAt || 0));
+        if (hr && !(pl.tagged && pl.tagged[0])) {
+          const fp2 = F.root.position, dist0 = Math.hypot(BASEP[0].x - fp2.x, BASEP[0].z - fp2.z);
+          const tt0 = dist0 / ((BLV.arm && (BLV.arm[k] || BLV.arm.IF)) || 28) + 0.6;   // aiDecide の見積もり(構え 0.6 秒)と同じ
+          if (this.runnerETA(hr, 0) - tt0 > 0.3 && this.canCover(0, k, tt0)) {
+            pl.homeLook = true; (this._homeLook = this._homeLook || []).push({ from: k, was: target, t: +(pl.t - (pl.contactT || 0)).toFixed(2) }); if (this._homeLook.length > 200) this._homeLook.shift();
+            pl.aiThinking = false; pl.aiCommit = null; pl.aiTok++; F.pointT = 0; return;   // 次のこまで決め直す(本塁が一番前の正解になる)
+          }
+        }
+      }
       // 投げる時にもう一度: 構える間に走者が止まった・戻り終えた塁へは投げない(持ったまま、次のこまで決め直す)
       if (typeof target === 'number' && !this.baseLive(target)) { (this._emptySkip = this._emptySkip || []).push({ base: target, from: k, late: true }); pl.aiThinking = false; pl.aiCommit = null; F.pointT = 0; return; }
       if (target === 'cut' && !toMe && rk && this.fig[rk]) to = this.fig[rk].root.position.clone().setY(0);   // 中継の人が今いる所へ
