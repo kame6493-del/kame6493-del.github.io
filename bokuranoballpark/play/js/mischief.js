@@ -153,6 +153,7 @@ body.photo #mxBtn,body.photo #mxPr,body.replayOn #mxBtn,body.replayOn #mxPr{disp
     const take = (d, t) => { if (d >= 0 && d < bd) { bd = d; best = t; } };
     const S = SO(), G = S && S.inst && S.inst.G;
     if (G && G.state !== 'leave' && G.state !== 'ko' && Math.abs(G.pos.y - p.y) < 1.6) take(this.ahead(G.pos.x, G.pos.z, maxD + 0.4), { kind: 'guard', pos: G.pos });
+    for (const P of (S && S.inst && S.inst.patrol) || []) { if (P.busy || !P.F.root.visible || Math.abs(P.pos.y - p.y) > 1.6) continue; take(this.ahead(P.pos.x, P.pos.z, maxD + 0.4), { kind: 'pguard', pos: P.pos }); }   // 巡回の警備員も殴れる(すぐ気づいて追ってくる)
     const W = fp && fp.walkers();
     if (W && W.agents && W.group && W.group.visible) for (const a of W.agents) { if (!a.p || a.state === 'seated' || Math.abs(a.pos.y - p.y) > 1.3) continue; take(this.ahead(a.pos.x, a.pos.z, maxD), { kind: 'agent', a, pos: a.pos }); }
     for (const c of (fp && fp.clerks) || []) { if (!c.root || !c.root.visible) continue; const q = c.root.getWorldPosition(V()); if (Math.abs(q.y - p.y) > 1.5) continue; take(this.ahead(q.x, q.z, maxD + 0.6), { kind: 'clerk', c, pos: q }); }
@@ -171,7 +172,8 @@ body.photo #mxBtn,body.photo #mxPr,body.replayOn #mxBtn,body.replayOn #mxPr{disp
     const A = app(), fp = fpOf(); if (!A || !A.player || !fp || A.overlay || fp.sheetOn) return null;
     const m = A.ui && A.ui.app ? A.ui.app.mode : null;
     if (!document.body.classList.contains('playing')) return null;
-    if (m === 'fprest') { if (fp.rest && fp.rest.kind === 'sit') return { label: '寝転ぶ', run: () => { fp.rest.kind = 'lie'; A.player.pitch = 0.9; fp.say('寝転んだ'); } }; return null; }
+    // 11/29 夜 持ち主「スマホ版 座り込む要らない 寝転ぶ要らない」: スマホではその場に座る・寝転ぶを出さない(PC は F・C のまま。客席の椅子に座る(E)は今まで通り)
+    if (m === 'fprest') { if (IS_TOUCH) return null; if (fp.rest && fp.rest.kind === 'sit') return { label: '寝転ぶ', run: () => { fp.rest.kind = 'lie'; A.player.pitch = 0.9; fp.say('寝転んだ'); } }; return null; }
     if (m !== 'walk') return null;
     const S = SO(), soc = S && S.inst;
     if (!NOPUNCH) {
@@ -186,6 +188,7 @@ body.photo #mxBtn,body.photo #mxPr,body.replayOn #mxBtn,body.replayOn #mxPr{disp
     }
     if (THROW && fp.held) return { label: '投げる', run: () => this.toss() };
     if (soc && soc.chased) return null;   // 追われている間は座らない
+    if (IS_TOUCH) return null;
     return { label: 'その場に座る', run: () => fp.setRest('sit'), quiet: true };
   }
   press() { const c = this.current(); if (!c || this.cool > 0) return; this.cool = 0.35; c.run(); }
@@ -231,6 +234,7 @@ body.photo #mxBtn,body.photo #mxPr,body.replayOn #mxBtn,body.replayOn #mxPr{disp
     }
     if (S) S.thud(kind === 'bat' ? 0.45 : 0.35);
     const say = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    if (t.kind === 'pguard') { if (S && S.inst) S.inst.incident('punch', 0.5); this.hits.push({ k: 'pguard-' + kind, t: Date.now() }); return true; }
     if (t.kind === 'agent') this.reactAgent(t.a, me, kind);
     else if (t.kind === 'clerk') { this.wobble(t.c.root); this.bub(t.pos, '💢'); S && S.toast(`店員「${say(SAY_CLERK)}」`, 'w', 2000); }
     else if (t.kind === 'seat') { this.bub(t.pos.clone().setY(t.pos.y + 0.1), Math.random() < 0.5 ? '💢' : '💫'); S && S.toast(`観客「${say(SAY_HIT)}」`, 'w', 1800); }
