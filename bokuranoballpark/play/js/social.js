@@ -245,6 +245,7 @@ body.replayOn #socRing,body.photo #socRing,body.replayOn #socChase{display:none!
     if (E.k === 'catch') { if (p.dist < 60) { amb('cheer', 0.6); this.toast(`⚾ ${nm} さんがボールをキャッチ!`, null, 2800); } return; }
     // 11/29 夜 js/interfere.js: グラウンドで打球を捕った(本人の試合ではアウト)・客席でホームランボールを捕った(記念ボール)
     if (E.k === 'fcatch') { if (p.dist < 120) { amb('oo', 0.7); this.toast(`⚾ ${nm} さんがグラウンドで打球を捕った`, 'r', 2800); } return; }
+    if (E.k === 'ticket') { this.toast(`<b>場内放送</b>「${nm || 'お客'}さんがボールを取る権利を使いました」`, 'r', 3600); try { const S = ctx(); if (S && S.crowd) S.crowd('chime'); } catch (er) { /* 音なし */ } return; }   // 11/29 夜 ほかの人が券を使った
     if (E.k === 'hrcatch') { if (p.dist < 150) { amb('cheer', 0.8); this.toast(`⚾ ${nm} さんがホームランボールをキャッチ!`, null, 3000); } return; }
     if (me) this.toast(`${E.i} ${nm} さんから ${E.t}`, null, 4200, { t: `${E.i} 返す`, run: () => this.doEmote(e, p.uid) });
   }

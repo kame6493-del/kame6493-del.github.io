@@ -143,6 +143,7 @@ body.photo #mxBtn,body.photo #mxPr,body.replayOn #mxBtn,body.replayOn #mxPr{disp
     let a = Math.atan2(-dx, -dz) - pl.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(a) <= cone ? d : -1;
   }
   target(maxD = 2.2) {
+    if (this.noTarget) return null;   // 試験用(近くに人がいない形を作る)
     const A = app(), fp = fpOf(), p = A.player.pos; let best = null, bd = 1e9;
     const take = (d, t) => { if (d >= 0 && d < bd) { bd = d; best = t; } };
     const S = SO(), G = S && S.inst && S.inst.G;

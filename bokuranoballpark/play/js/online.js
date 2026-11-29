@@ -45,6 +45,7 @@ export const EMOTES = [   // 身ぶり(e の番号 = 並びの番号。0 は使�
   { k: 'catch', t: 'ボールを掲げる', i: '⚾', hidden: true },
   { k: 'fcatch', t: '打球を捕った', i: '⚾', hidden: true },     // 11/29 夜 グラウンドで打球を捕った(js/interfere.js。本人の試合ではアウト)
   { k: 'hrcatch', t: 'ホームランボール', i: '⚾', hidden: true },  // 11/29 夜 客席でホームランボールを捕った(記念ボール)
+  { k: 'ticket', t: 'ボールを取る権利', i: '🎟️', hidden: true },   // 11/29 夜 券(ボールが飛んでくる権利)を使った。同じ球場の人の画面に場内放送の札(js/standcatch.js・social.js)
 ];
 const STALE_MS = 40000, CLEAN_MS = 125000;
 const DELAY_MS = 2800;                 // 前の送り方(2.5 秒に 1 回)の人は 2.8 秒遅れで。11/29 から届く間の長さに合わせて 0.35 秒から(Peer.delay)
