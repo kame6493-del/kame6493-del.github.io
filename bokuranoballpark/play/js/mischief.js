@@ -322,6 +322,7 @@ body.photo .mxHeld,body.replayOn .mxHeld,body.photo #mxBtn,body.photo #mxPr,body
       fp.spawnBall(p, v, 'me', null, h.id === 'ball' ? undefined : h.id); fp.anim = { kind: 'throw', t: 0, dur: 0.5 };
     } else if (fp.held.id === 'ball') fp.throwBall(); else fp.throwHeld();
     const b = fp.balls[fp.balls.length - 1]; if (b) b._mx = true;
+    try { const On = O(); if (b && On && On.itemEvent) On.itemEvent('t', b.id || 'ball', b.sim.p, b.sim.v); } catch (e) { /* 送れなくても投げられる */ }   // ほかの人の画面にも飛ぶ
     this.tossed = (this.tossed || 0) + 1;
   }
   aimTarget() {
@@ -342,6 +343,7 @@ body.photo .mxHeld,body.replayOn .mxHeld,body.photo #mxBtn,body.photo #mxPr,body
     const p = A.player.pos, y = A.player.yaw, x = p.x - Math.sin(y) * 0.6, z = p.z - Math.cos(y) * 0.6, g = A.groundAt(x, z, p.y + 1);
     const o = fp.addLoose(h.id, V(x, (g ?? p.y) + (h.id === 'ball' ? 0.037 : 0.03), z)); o.mx = true; o.dropAt = Date.now();
     if (h.id !== 'ball' && h.id !== 'bat') o.mesh.rotation.z = Math.PI / 2;
+    try { const On = O(); if (On && On.itemEvent) On.itemEvent('d', h.id, o.pos); } catch (e) { /* */ }   // ほかの人の画面にも落ちる
     fp.say(`${it ? it.name : '物'}を捨てた`, null, { ms: 1100 });
     this.dropped = (this.dropped || 0) + 1;
     return true;
