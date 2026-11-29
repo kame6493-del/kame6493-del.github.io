@@ -1259,7 +1259,7 @@ function sit(i) {
   seatIdx = i; mode = 'sit';
   player.vel.set(0, 0, 0);
   player.yaw = seats.yaw[i]; player.pitch = -0.1;
-  sound.play('tick', { gain: 0.15, rate: 0.7 });
+  /* 11/29 夜 持ち主「ポン!って音おかしいから全部なくして」で外した */
   toast('座りました', 'E(緑のボタン)で立つ');
 }
 function standUp() {
@@ -1294,7 +1294,7 @@ function updateBases() {
     if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) < (i === 0 ? 0.45 : 0.42)) on = i;
   }
   if (on !== lap.onBase && on >= 0) {
-    sound.play('tick', { gain: 0.35, rate: 1.0 + on * 0.05 });
+    /* 11/29 夜 持ち主「ポン!って音おかしいから全部なくして」で外した */
     if (on === 0 && lap.state === 'run' && lap.next === 4) {
       const t = simTime - lap.t0;
       lap.state = 'idle'; lap.last = t;

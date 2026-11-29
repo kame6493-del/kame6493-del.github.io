@@ -178,7 +178,7 @@ body.photo .mxHeld,body.replayOn .mxHeld,body.photo #mxBtn,body.photo #mxPr,body
   climbTo(x, y, z) {
     const A = app(), pl = A.player, fp = fpOf();
     A.place(x, y + 0.02, z, pl.yaw, pl.pitch);
-    if (A.sound && A.sound.sfx) A.sound.sfx('base_step', { gain: 0.3, rate: 0.8 });
+    /* 11/29 夜 持ち主「ポン!って音おかしいから全部なくして」で外した(よじ登りの tick) */
     if (fp) fp.say('よじ登った', null, { ms: 1100 });
     this.climbed = (this.climbed || 0) + 1;
   }

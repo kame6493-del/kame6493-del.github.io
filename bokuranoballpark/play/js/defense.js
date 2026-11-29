@@ -2767,7 +2767,7 @@ export class Defense {
       pl.myLock = true; pl.overChase = false;
       this.launch(path, pl.t);
       this.receiverGo(pl, rk, false);
-      c.sound.play('tick', { gain: 0.25, rate: 0.8 });
+      /* 11/29 夜 持ち主「ポン!って音おかしいから全部なくして」で外した */
     });
     if (this.kind === 'game') this.say({ 1: 'to_first', 2: 'to_second', 3: 'to_third', 0: 'to_home', 5: null }[base], { maxWait: 0.5 });
     this.updatePad();
