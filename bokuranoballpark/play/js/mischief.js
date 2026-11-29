@@ -52,12 +52,15 @@ class Mischief {
     st.textContent = `
 #mxBtn{right:max(112px,calc(env(safe-area-inset-right) + 112px));bottom:calc(max(40px,env(safe-area-inset-bottom)) + 98px);width:72px;height:72px;background:rgba(255,170,60,.38);border-color:rgba(255,190,90,.95);color:#fff;padding:3px;font-size:13px;line-height:1.15;z-index:9}
 #mxBtn.pu{background:rgba(200,50,40,.55);border-color:#ffb3a8}
-#mxBtn.hide,#mxPr.hide,#mxStow.hide{display:none}
-#mxStow{right:max(24px,env(safe-area-inset-right));bottom:calc(max(30px,env(safe-area-inset-bottom)) + 90px);width:64px;height:64px;background:rgba(40,90,170,.45);border-color:rgba(150,200,255,.95);color:#fff;font-size:13px;z-index:9}
+#mxBtn.hide,#mxPr.hide,.mxHeld.hide{display:none}
+.mxHeld{right:max(24px,env(safe-area-inset-right));width:62px;height:62px;color:#fff;font-size:13px;z-index:9}
+#mxThrow{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 236px);background:rgba(255,170,60,.42);border-color:rgba(255,190,90,.95)}
+#mxStow{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 163px);background:rgba(40,90,170,.45);border-color:rgba(150,200,255,.95)}
+#mxDrop{bottom:calc(max(30px,env(safe-area-inset-bottom)) + 90px);background:rgba(90,90,90,.45);border-color:rgba(220,220,220,.9)}
 #mxPr{position:fixed;left:50%;top:calc(60% + 50px);transform:translateX(-50%);z-index:9;background:rgba(0,0,0,.5);color:#fff;border-radius:10px;padding:3px 10px;font:700 13px/20px "Hiragino Sans","Yu Gothic",sans-serif;pointer-events:none}
 #mxPr kbd{display:inline-block;min-width:16px;margin-right:6px;padding:0 5px;border-radius:4px;background:#ffd65a;color:#3a2300;font:900 12px/18px sans-serif;text-align:center}
 #mxPr.pu kbd{background:#ff8a7a;color:#3a0800}
-body.photo #mxStow,body.replayOn #mxStow,body.photo #mxBtn,body.photo #mxPr,body.replayOn #mxBtn,body.replayOn #mxPr{display:none!important}
+body.photo .mxHeld,body.replayOn .mxHeld,body.photo #mxBtn,body.photo #mxPr,body.replayOn #mxBtn,body.replayOn #mxPr{display:none!important}
 `;
     document.head.appendChild(st);
   }
@@ -66,10 +69,14 @@ body.photo #mxStow,body.replayOn #mxStow,body.photo #mxBtn,body.photo #mxPr,body
     for (const ev of ['pointerdown', 'mousedown']) b.addEventListener(ev, (e) => e.stopPropagation());
     b.addEventListener('touchstart', (e) => { e.stopPropagation(); e.preventDefault(); this.press(); }, { passive: false });
     b.addEventListener('click', (e) => { e.stopPropagation(); this.press(); });
-    const b2 = document.createElement('button'); b2.id = 'mxStow'; b2.type = 'button'; b2.className = 'round hide'; b2.textContent = 'しまう'; document.body.appendChild(b2); this.elStow = b2;
-    for (const ev of ['pointerdown', 'mousedown']) b2.addEventListener(ev, (e) => e.stopPropagation());
-    b2.addEventListener('touchstart', (e) => { e.stopPropagation(); e.preventDefault(); const fp = fpOf(); if (fp && fp.held) fp.stow(); }, { passive: false });
-    b2.addEventListener('click', (e) => { e.stopPropagation(); const fp = fpOf(); if (fp && fp.held) fp.stow(); });
+    // 11/29 夜 持ち主「ばっとは投げれるようにして 捨てられるように選択肢で増やして」: 物を持っている時はスマホの右に「投げる」「しまう」「捨てる」の 3 つ(PC は T・Q・G)
+    const mkHeld = (id, label, fn) => { const b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'round hide mxHeld'; b.textContent = label; document.body.appendChild(b);
+      for (const ev of ['pointerdown', 'mousedown']) b.addEventListener(ev, (e) => e.stopPropagation());
+      b.addEventListener('touchstart', (e) => { e.stopPropagation(); e.preventDefault(); const fp = fpOf(); if (fp && fp.held && this.cool <= 0) { this.cool = 0.3; fn(fp); } }, { passive: false });
+      b.addEventListener('click', (e) => { e.stopPropagation(); const fp = fpOf(); if (fp && fp.held) fn(fp); }); return b; };
+    this.elThrow = mkHeld('mxThrow', '投げる', () => this.toss());
+    this.elStow = mkHeld('mxStow', 'しまう', (fp) => fp.stow());
+    this.elDrop = mkHeld('mxDrop', '捨てる', () => this.dropHeld());
     const p = document.createElement('div'); p.id = 'mxPr'; p.className = 'hide'; document.body.appendChild(p); this.elPr = p;
   }
   // ---------------------------------------------------------------- freeplay.js の E に「拾う・捨てる・よじ登る」を足す(すっきりの形)・売店の窓に「奪う」
@@ -228,6 +235,12 @@ body.photo #mxStow,body.replayOn #mxStow,body.photo #mxBtn,body.photo #mxPr,body
   }
   press() { const c = this.current(); if (!c || this.cool > 0) return; this.cool = 0.35; c.run(); }
   onKey(e) {
+    if ((e.code === 'KeyT' || e.code === 'KeyG') && !e.repeat) {
+      if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      const A = app(), fp = fpOf(); if (!A || A.overlay || !fp || !fp.held || fp.sheetOn) return;
+      const m = A.ui && A.ui.app ? A.ui.app.mode : null; if (m !== 'walk') return;
+      e.preventDefault(); e.stopImmediatePropagation(); if (e.code === 'KeyT') this.toss(); else this.dropHeld(); return;
+    }
     if (e.code !== 'KeyF' || e.repeat) return;
     if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const A = app(); if (!A || A.overlay) return;
@@ -318,6 +331,20 @@ body.photo #mxStow,body.replayOn #mxStow,body.photo #mxBtn,body.photo #mxPr,body
     let best = null, bd = 26;
     for (const q of list) { const d = Math.hypot(q.x - pl.pos.x, q.z - pl.pos.z); if (d < 1.5 || d > bd || Math.abs(q.y - pl.pos.y) > 3) continue; let a = Math.atan2(-(q.x - pl.pos.x), -(q.z - pl.pos.z)) - pl.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) > 0.44) continue; bd = d; best = q; }
     return best ? V(best.x, best.y + 1.25, best.z) : null;
+  }
+  // 捨てる: 足もとに落として手を空に(袋にも入らない)。落ちた物は 90 秒で消える(その間は拾える)。記念ボールは捨てない
+  dropHeld() {
+    const fp = fpOf(), A = app(); if (!fp || !fp.held) return false;
+    const h = fp.held, it = ITEMS[h.id];
+    if (h.id === 'kinen') { fp.say('記念ボールは捨てられません', '「しまう」で持ち物へ', { must: true, ms: 1800 }); return false; }
+    fp.heldRoot.remove(h.mesh); fp.held = null;
+    if (it && it.keep) { delete fp.owned[h.id]; try { localStorage.setItem('r4walk.fp.owned', JSON.stringify(fp.owned)); } catch (e) { /* */ } }
+    const p = A.player.pos, y = A.player.yaw, x = p.x - Math.sin(y) * 0.6, z = p.z - Math.cos(y) * 0.6, g = A.groundAt(x, z, p.y + 1);
+    const o = fp.addLoose(h.id, V(x, (g ?? p.y) + (h.id === 'ball' ? 0.037 : 0.03), z)); o.mx = true; o.dropAt = Date.now();
+    if (h.id !== 'ball' && h.id !== 'bat') o.mesh.rotation.z = Math.PI / 2;
+    fp.say(`${it ? it.name : '物'}を捨てた`, null, { ms: 1100 });
+    this.dropped = (this.dropped || 0) + 1;
+    return true;
   }
   // 投げた物が人・警備員に当たったか(ブラウザ版だけ)
   ballHits() {
@@ -416,20 +443,21 @@ body.photo #mxStow,body.replayOn #mxStow,body.photo #mxBtn,body.photo #mxPr,body
       if (b.t > 2.0) { this.dropBub(b); this.bubs.splice(i, 1); }
     }
     this.ballHits();
+    { const fp4 = fpOf(); if (fp4 && fp4.loose) for (let i = fp4.loose.length - 1; i >= 0; i--) { const o = fp4.loose[i]; if (o.dropAt && Date.now() - o.dropAt > 90000) { fp4.group.remove(o.mesh); fp4.loose.splice(i, 1); } } }
     this.litter(dt);
     // 盗んだ代金は、追われずに 10 秒たったら(逃げ切ったら)消す
     const S = SO(); if (S && S.inst) { if (S.inst.chased || S.inst._incT) this.owedT = 0; else { this.owedT += dt; if (this.owedT > 10) S.inst.owed = 0; } }
     // ボタンの中身
     const c = this.current(); this.cur = c;
-    { const A2 = app(), m2 = A2.ui && A2.ui.app ? A2.ui.app.mode : null, fp2 = fpOf(); const st = IS_TOUCH && fp2 && fp2.held && !fp2.sheetOn && !A2.overlay && m2 === 'walk' && document.body.classList.contains('playing'); this.elStow.classList.toggle('hide', !st); }
-    const show = !!c && !(c.quiet && !IS_TOUCH);
+    { const A2 = app(), m2 = A2.ui && A2.ui.app ? A2.ui.app.mode : null, fp2 = fpOf(); const st = IS_TOUCH && fp2 && fp2.held && !fp2.sheetOn && !A2.overlay && m2 === 'walk' && document.body.classList.contains('playing'); for (const b of [this.elThrow, this.elStow, this.elDrop]) b.classList.toggle('hide', !st); }
+    const show = !!c && !(c.quiet && !IS_TOUCH) && !(IS_TOUCH && c.label === '投げる');
     if (IS_TOUCH) {
       this.elBtn.classList.toggle('hide', !show); this.elPr.classList.add('hide');
       if (show) { const t = c.label.length > 4 ? c.label.replace('バットで', 'バット\n').replace('ボールを', 'ボール\n').replace('その場に', 'その場に\n') : c.label; if (this.elBtn.textContent !== t) { this.elBtn.textContent = t; this.elBtn.style.whiteSpace = 'pre-line'; } this.elBtn.classList.toggle('pu', !!c.pu); }
     } else {
       this.elBtn.classList.add('hide');
       this.elPr.classList.toggle('hide', !show);
-      if (show) { const fp3 = fpOf(), h = `<kbd>F</kbd>${c.label}` + (fp3 && fp3.held && c.label === '投げる' ? ' ・ <kbd>Q</kbd>しまう' : ''); if (this.elPr.innerHTML !== h) this.elPr.innerHTML = h; this.elPr.classList.toggle('pu', !!c.pu); }
+      if (show) { const fp3 = fpOf(), h = `<kbd>F</kbd>${c.label}` + (fp3 && fp3.held ? `${c.label === '投げる' ? '' : ' ・ <kbd>T</kbd>投げる'} ・ <kbd>Q</kbd>しまう ・ <kbd>G</kbd>捨てる` : ''); if (this.elPr.innerHTML !== h) this.elPr.innerHTML = h; this.elPr.classList.toggle('pu', !!c.pu); }
     }
   }
 }
@@ -445,7 +473,7 @@ const boot = () => {
     target: (d) => { const t = inst.target(d); return t && { kind: t.kind, x: t.pos.x, z: t.pos.z }; },
     steal: (id) => inst.steal(id, fpOf() && fpOf().nearStall && fpOf().nearStall()), stealFrom: () => { const st = fpOf().nearStall(); return st ? (inst.stealFrom(st), true) : false; },
     climb: () => inst.findClimb(), hits: () => inst.hits.slice(), rec: () => ({ ...inst.rec }), lastReact: () => inst.lastReact,
-    stats: () => ({ climbed: inst.climbed || 0, tossed: inst.tossed || 0, tidy: inst.tidy || 0, stolen: (inst.stolen || []).length, litter: fpOf() ? fpOf().loose.filter((o) => o.mx).length : 0 }),
+    drop: () => inst.dropHeld(), stats: () => ({ dropped: inst.dropped || 0, climbed: inst.climbed || 0, tossed: inst.tossed || 0, tidy: inst.tidy || 0, stolen: (inst.stolen || []).length, litter: fpOf() ? fpOf().loose.filter((o) => o.mx).length : 0 }),
     resetRec: () => { inst.rec = { th: 0, pu: 0, last: 0 }; LS.set(K_MX, inst.rec); },
   };
 };
