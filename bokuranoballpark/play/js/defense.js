@@ -3556,9 +3556,13 @@ export class Defense {
     if (uzrV != null) subs.unshift({ k: 'UZR', v: uzrV, note: `この試合の UZR ${uzrG >= 0 ? '+' : '−'}${Math.abs(uzrG).toFixed(2)}(0 が平均の野手)` });
     let score = !n ? 0 : uzrV != null ? Math.round(0.4 * uzrV + 0.3 * avg + 0.3 * subAvg - 10 * E.miss)
       : Math.round(0.4 * avg + 0.6 * subAvg - 10 * E.miss);
-    if (S.pickN >= 2 && S.pickOk / S.pickN < 0.6) score = Math.min(score, 69);   // 投げる塁をよく間違えるなら C まで
-    if (!S.hardOk) score = Math.min(score, 79);   // 難しい打球を 1 つも捕っていなければ B まで
-    if (E.miss || S.hardOk < 2) score = Math.min(score, 91);   // S はミス無しで難しい打球を 2 つ以上
+    // 11/30 持ち主「点と表示がずれて見えないように」: ミスの減点と、点の上限に当たった時の理由を、結果の画面の行(adj)として見せる。点の出し方そのものは変えない
+    const adj = [];
+    if (n && E.miss) adj.push({ k: 'ミス', t: `−10 × ${E.miss}`, v: -10 * E.miss });
+    const capAt = (c, why) => { if (score > c) { score = c; adj.push({ k: '上限', t: `${why} ${c} まで`, cap: c }); } };
+    if (S.pickN >= 2 && S.pickOk / S.pickN < 0.6) capAt(69, '投げる塁の間違いが多い');   // 投げる塁をよく間違えるなら C まで
+    if (!S.hardOk) capAt(79, '難しい打球なし');   // 難しい打球を 1 つも捕っていなければ B まで
+    if (E.miss || S.hardOk < 2) capAt(91, E.miss ? 'ミスあり' : '難しい打球が 2 つ未満');   // S はミス無しで難しい打球を 2 つ以上
     score = Math.max(0, score);
     const rank = !n ? '—' : (score >= 85 && !E.miss && (S.hardOk || 0) >= 2 && E.fine >= 1) ? 'S' : score >= 85 ? 'A' : score >= 70 ? 'B' : score >= 55 ? 'C' : 'D';   // S はノーミス・難しい打球を 2 つ以上・ファインプレーありの A
     const log = E.log || [];
@@ -3581,7 +3585,7 @@ export class Defense {
     try { hist = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { hist = null; }
     const prev = hist ? hist.last : null, bestScore = hist ? hist.best : null;
     if (n) { try { localStorage.setItem(key, JSON.stringify({ last: score, best: Math.max(score, bestScore ?? 0) })); } catch (e) { /* 残せなくても動く */ } }
-    return { fine: E.fine, nice: E.nice + E.judge, miss: E.miss, score, word, n, rank, subs, best: best && best.text, worst: worst && worst.text, prev, bestScore, newBest: n && (bestScore == null || score > bestScore) };
+    return { fine: E.fine, nice: E.nice + E.judge, miss: E.miss, score, word, n, rank, subs, adj: n ? adj.filter((x) => !x.cap || x.cap === Math.min(...adj.filter((y) => y.cap).map((y) => y.cap))) : [], best: best && best.text, worst: worst && worst.text, prev, bestScore, newBest: n && (bestScore == null || score > bestScore) };
   }
 
   knockFeedback(pl) {

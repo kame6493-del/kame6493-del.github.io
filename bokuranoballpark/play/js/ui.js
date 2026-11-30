@@ -90,6 +90,8 @@ function evalHTML(e) {
   return `<div class="evalTotal"><div class="ev-head">守備の評価</div>`
     + `<div class="ev-main"><div class="ev-rank r-${e.rank}">${e.rank}</div><div class="ev-score"><b data-to="${e.n ? e.score : 0}">0</b><small>/100</small><div>${cmp}${best}</div></div></div>`
     + `<div class="ev-subs">${(e.subs || []).map(bar).join('')}</div>`
+    // 11/30 ミスの減点・点の上限の理由(defense.js の evalSummary の adj)。棒の下に 1 行ずつ
+    + ((e.adj && e.adj.length) ? `<div class="ev-adj" style="margin:4px 0 2px;font-size:12.5px;line-height:1.5">${e.adj.map((x) => `<div><b style="display:inline-block;min-width:3.2em;color:${x.cap ? '#b26a00' : '#c0392b'}">${esc(x.k)}</b>${esc(x.t)}</div>`).join('')}</div>` : '')
     + (e.best ? `<div class="ev-scene good"><span>名場面</span>${esc(e.best)}</div>` : '')
     + (e.worst ? `<div class="ev-scene bad"><span>一番のミス</span>${esc(e.worst)}</div>` : '')
     + `<div class="ev-word">${esc(e.word)}</div></div>`;
