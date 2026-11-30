@@ -165,6 +165,7 @@ export class UI {
     const modesEl = $('modes');
     if (modesEl) modesEl.dataset.n = String(MENU_MODES.length);
     document.querySelectorAll('#modes .mode').forEach((b) => b.classList.toggle('hide', !MENU_MODES.includes(b.dataset.mode)));
+    { const t = $('title'); if (t) t.classList.add('uiSet'); }   // 11/30 ロゴとボタンが整った(load.css: それまでタイトルの中身を隠す)
     if (!MENU_MODES.includes(this.sel.mode)) this.sel.mode = MENU_MODES[0];
     document.querySelectorAll('#modes .mode').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -421,7 +422,7 @@ body.photo #callBanner{display:none}@media (max-height:460px){ #callBanner{top:2
   resume() { this.hideAll(); this.app.onPause(false); }
   credits() {
     $('credits').classList.remove('hide');
-    fetch('CREDITS.txt').then((r) => r.text()).then((t) => { $('credText').textContent = t.replace(/^#+\s*/gm, '').replace(/\|/g, ' ').replace(/-{3,}/g, ''); }).catch(() => {});
+    fetch('CREDITS.md').then((r) => r.text()).then((t) => { $('credText').textContent = t.replace(/^#+\s*/gm, '').replace(/\|/g, ' ').replace(/-{3,}/g, ''); }).catch(() => {});
   }
   refresh() {
     { const b = $('stadiumPickBtn'); const id = this.sel.stadium || this.app.stadium || 'koshien';

@@ -195,6 +195,7 @@ const L = {
     const grid = list.map((x) => `<button class="lkP big${x.id === cur ? ' sel' : ''}${COS.owned(x.id) ? '' : ' lock'}${e[k] === x.id ? ' on' : ''}" data-k="${k}" data-id="${x.id}">${swatch(x)}<b>${esc(x.name)}</b><em>${e[k] === x.id ? '使用中' : esc(COS.owned(x.id) ? '' : tag(x))}</em></button>`).join('');
     return shelf(k === 'uni' ? 'ユニフォーム' : 'カードの枠', '', `${list.filter((x) => COS.owned(x.id)).length} / ${list.length}`, `<div class="lkPats">${grid}</div>`, 'tight');
   },
+  // 下の 2 つのボタン(案: 「ためす」「買う ¥」)
   barHtml() {
     const S = store(), e = COS.eq(), ks = this.kinds();
     const locked = ks.map((k) => this.cur(k)).filter((id) => !COS.owned(id));

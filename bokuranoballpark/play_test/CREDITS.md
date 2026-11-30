@@ -180,3 +180,9 @@
 
 ### 11/30 夜(2) 金属バットの打球音を元に戻した(持ち主「金属音やっぱり戻して この前の奴…入れなおして」)
 - manifest を 11/30 の差し替えの前(効果音ラボ「金属バットで打つ2」metal-bat2 系)に戻した。ポケットサウンドの bat_k_* は鳴らさない(ファイルは残す。その manifest は site/_bak_bat1130/manifest_pocket_1130.json)。
+
+### 12/1 タイトル画面の BGM(js/titlebgm.js)
+- audio/bgm/title_ballpark.mp3「Ballpark Lights (Title)」: 有料の作曲サービスの有料プラン(商用利用可)で 2026-12-01 に作った、歌の無いオリジナルの曲。実在の曲・球団の応援歌の旋律はまねていない(頼み文は曲の雰囲気・楽器・テンポだけ)。
+- 頼み文(Styles): instrumental sports video game title theme, bright and uplifting night ballpark under stadium lights with fireworks, punchy brass section and sparkling synths, driving drums and bass, 120 BPM, major key, catchy hook, seamless loopable arrangement with no fade-out, no vocals(除く: vocals, singing, choir, rap, spoken word, fade out。歌詞は空、長さ 1:40、モデル v6)。
+- 落とした原本(99.6 秒の mp3)は site の外の bgm_src_1201\ に置いた。ゲームの音は、曲の頭(0.03 秒)から、頭と同じ打ちが来る 96.217 秒までを切り出し、終わりの余韻 0.3 秒を頭に重ねて、切れ目なく回るループ(96.2 秒)にした。大きさは -18 LUFS(48kHz・ステレオ・128kbps)。
+- タイトルとモード・球場を選ぶ画面の間だけ鳴らし、遊び始めたら 1.1 秒で消す。全体の音量と「音」の切り替えに従う。

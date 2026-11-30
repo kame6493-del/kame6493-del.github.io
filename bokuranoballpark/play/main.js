@@ -61,7 +61,7 @@ const BAY_OPEN = BAY && ROOF_PRE !== 'fukuoka_r16_';   // 潮凪 R17: 開けた�
 let roofClosed = false, roofNode = null, roofOpenScene = null, bvhClosed = null, bvhOpen = null;
 const NORTH = STADIUM === 'north';   // 7 つ目の球場(天然芝と黒土・屋外・フェンス 2 m。素材は models/sendai_r*_*)
 const NORTH_PRE = params.has('north_r8') ? 'sendai_r8_' : params.has('north_r9') ? 'sendai_r9_' : params.has('north_r10') ? 'sendai_r10_' : params.has('north_r11') ? 'sendai_r11_' : params.has('north_r12') ? 'sendai_r12_' : params.has('north_r13') ? 'sendai_r13_' : params.has('north_r14') ? 'sendai_r14_' : 'sendai_r15_';   // 11/21 昼 R15(持ち主「もっと詳細に」): 外の柵のエントランスを本物の赤い格子の門に・チケットはエントランスで確かめる(スタンドの GATE は開いたまま)・外の壁をえんじの波板とれんがに・外周の舗装・外野の裏の赤い柱・スタメンの板・グルメの立て看板・コンコースのれんがと緑の柱と貼り紙・ちょうちん。?north_r14=1 で前の R14    // 11/21 R14(持ち主「入場ゲートから…徹底再現」): 外の柵とエントランス 5・柵の中の広場(キッチンカー・屋台・場外のトイレ 3・ガラスの囲い 2・授乳室)・本塁の後ろの広間(天井・灯り・案内・机)・コンコースの吊りの案内。?north_r12=1 で前の R12(?north_r13=1 は作り込みE だけの R13)   // 11/19 作り込みC: R12(ベンチを開けて中を作り込み・売店 1 店ずつ)。?north_r11=1 で前の R11。 // 観覧車の丘 R10(11/19 店の名前の看板・厨房の絵・シャッターを減らした)。?north_r9=1・?north_r8=1 で前の版
-const SHORE = STADIUM === 'shore';   // 10 個目の球場(海鳴りスタジアム: 海辺・円い 2 層・人工芝・強い海風。素材は models/uminari_r*_*。研究模型 (手元の資料))
+const SHORE = STADIUM === 'shore';   // 10 個目の球場(海鳴りスタジアム: 海辺・円い 2 層・人工芝・強い海風。素材は models/uminari_r*_*。研究模型 C:\Users\yuichi1\ChibaMarine2026)
 const SHORE_PRE = params.has('shore_r16') ? 'uminari_r16_' : params.has('shore_r15') ? 'uminari_r15_' : params.has('shore_r14') ? 'uminari_r14_' : params.has('shore_r12') ? 'uminari_r12_' : 'uminari_r17_';   // 11/21 昼 R17(2 回目の作り込み): R・L ゲートを外野の外の階段の上へ(公式: 外野席の入口)・内野のコンコースの両端から外野のデッキへ場内の通路・ゲートの色の帯と黒い板・天井の四角い板とスポットの灯り・吊りの画面・ベビーケアの箱(211・412)とキッズの広場・外野の店のまわり・駐輪場。?shore_r16=1 で前の R16   // 11/21 夜 R16: ゲートを本物の B・C・D・F・R・L と球場正面(1 階の入口の広間)に、通路口の番号を本物の向き(一塁側の端が 201)、トイレの棟(男女・多目的・授乳室)、スマホ用の中の殻(lite_interior.glb)。?shore_r14=1 で前の既定 R14・?shore_r15=1 で R15
 const BOWL = STADIUM === 'bowl';   // 6 つ目の球場(5 m の壁・人工芝・屋外。素材は models/yokohama_r*_*)
 const BOWL_PRE = params.has('bowl_r9') ? 'yokohama_r9_' : params.has('bowl_r11') ? 'yokohama_r11_' : params.has('bowl_r12') ? 'yokohama_r12_' : params.has('bowl_r13') ? 'yokohama_r13_' : params.has('bowl_r14') ? 'yokohama_r14_' : params.has('bowl_r15') ? 'yokohama_r15_' : params.has('bowl_r16') ? 'yokohama_r16_' : params.has('bowl_r17') ? 'yokohama_r17_' : 'yokohama_r18_';   /* 11/21 昼 R18(2 回目の作り込み): 外の壁を白と紺の帯の絵に、外周のれんが敷き・デッキの下の灯りと案内板・エレベーターの扉、外野の 1 階の通路を 26〜31 まで延ばし両端から 2 階の帯の端へ上がる中の階段、外野の真ん中のセンターゲート、外野の店 3・トイレの入口 2、2F の消火栓・非常口・吊りの案内・時計・掲示板・充電スタンド・カメラ・スピーカー。スマホは材質をまとめた lite_interior.glb。?bowl_r17=1 で前の R17 */   // 11/21 夜 R17: 内野のコンコースを本物どおり 2 階(5.5 m、Y デッキと同じ高さ)へ・トイレの部屋・外の階段とスロープ(研究模型 tools/ys_conc2f.py)。?bowl_r15=1 で前の R15   // 11/19 作り込みC: R15(ベンチを開けて中を作り込み・売店 1 店ずつ)。?bowl_r14=1 で前の R14。 // 灯台坂 R12(11/18 夜 コンコースと席の作り込み)。?bowl_r11=1 で前の R11   // ?bowl_r9=1 で前の R9
@@ -177,7 +177,7 @@ function setTime(key) {
 }
 
 // ---------------------------------------------------------------- 読み込み
-const draco = new DRACOLoader().setDecoderPath('./vendor/three/examples/jsm/libs/draco/gltf/');
+const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/gltf/');
 const gltfLoader = new GLTFLoader().setDRACOLoader(draco);
 const progress = {};
 // 11/21 持ち主「始めたときのローディングでスマホもPC版もそうだけど画面が固まる事があります なくして」(tools/loadfreeze.py で測った):

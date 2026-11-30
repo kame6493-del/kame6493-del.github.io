@@ -102,6 +102,11 @@ const POPCAP_OFF = typeof location !== 'undefined' && /[?&]oldpop1130=1/.test(lo
 const CAMFOUL_OFF = typeof location !== 'undefined' && /[?&]nocamfoul=1/.test(location.search);
 const SCOREFIX_OFF = typeof location !== 'undefined' && /[?&]oldscore=1/.test(location.search);
 const UMP0_OFF = typeof location !== 'undefined' && /[?&]oldump=1/.test(location.search);
+// 11/30 持ち主「セカンド周りなんだけど 審判が邪魔すぎてボールとかゲッツー見えないことがある」: 二塁の塁審を二遊間の後ろの芝へ下げ、
+//   それでも自分の視界(球への線・画面のまん中・すぐ近く)をふさぐ塁審だけ半透明にする。?oldump2=1 で前の形
+const UMP2_OFF = typeof location !== 'undefined' && /[?&]oldump2=1/.test(location.search);
+const UMP2_AT = V(-3.5, 0, -51);   // 二塁の後ろ約 12 m・遊撃寄りの芝(内野の土の外)。二塁手・遊撃手の定位置(x ±10.6, z -42.7)より後ろ
+const _uf = V(), _ud = V();
 const CAMFOUL_P = 45;   // 三塁・一塁のファウルフライ(種類 foul)のうち、カメラ席際にする割合(%)。foul は全体の約 5% なので、三塁・一塁の打球の 2〜3%
 const ACC_COV = COVFIX_OFF ? 6.5 : 8.5;   // 塁に入る人の走り出しの加速(m/s²)
 // フェアかファウルか(原点は本塁の後ろの頂点、ファウルラインは 45 度)
@@ -457,13 +462,19 @@ export class Defense {
   say(keys, opt) { if (this.ffw) return; commentate(this, keys, opt); }   // 実況の文の選び方・鳴らすかどうかは commentary.js
   umpCall(key, base) {
     if ((key === 'out' || key === 'safe') && !this._umpDelayed) {
-      this.later0(0.35, () => { this._umpDelayed = true; this.umpCall(key, base); this._umpDelayed = false; });
+      // 11/30 持ち主「走者なしのライナーでダブルプレーの字が一瞬出る」: 字は 0.35 秒あとに出すが、どのプレーの何アウト目かは宣告した時に決める。
+      //   前は出す時の this.play を読んでいたので、早送り(次の場面へ)の中の宣告が早送りの後に出たり、別のプレーのアウトの数で「ダブルプレー」になることがあった
+      const pl = this.play, at = { pl, outs: pl ? pl.outs || 0 : 0, ffw: !!this.ffw };
+      this.later0(0.35, () => { this._umpDelayed = at; try { this.umpCall(key, base); } finally { this._umpDelayed = false; } });
       return;
     }
     // 判定の文字(アウト・セーフ・ダブルプレー・三振)。早送り中は出さない
-    if (!this.ffw && !this.dg && this.ctx.ui && this.ctx.ui.callBanner) {
-      const pl = this.play;
-      const txt = key === 'out' ? (pl && (pl.outs || 0) >= 2 ? 'ダブルプレー' : 'アウト') : key === 'strike_out' ? '三振' : key === 'safe' ? 'セーフ' : key === 'foul' ? 'ファウル' : null;
+    const dl = this._umpDelayed && typeof this._umpDelayed === 'object' ? this._umpDelayed : null;
+    const stale = !!dl && (dl.ffw || (dl.pl && this.play && this.play !== dl.pl));   // 早送りの中の宣告・もう次のプレーが始まった宣告は字を出さない
+    if (!this.ffw && !stale && !this.dg && this.ctx.ui && this.ctx.ui.callBanner) {
+      const pl = dl ? dl.pl : this.play, outs = dl ? dl.outs : (pl ? pl.outs || 0 : 0);
+      const txt = key === 'out' ? (pl && outs >= 2 ? 'ダブルプレー' : 'アウト') : key === 'strike_out' ? '三振' : key === 'safe' ? 'セーフ' : key === 'foul' ? 'ファウル' : null;
+      if (txt) this._umpTxt = txt;
       if (txt && !(this.watching && key === 'foul')) this.ctx.ui.callBanner(txt, key);   // 11/26 ボールパークで過ごす(観戦)は「ファウル」の大きな文字を出さない(持ち主「飛んで来たら変な文字要らない」。球と審判の声で分かる)
     }
     const u = this.ump[base] || this.ump[0];
@@ -872,6 +883,8 @@ export class Defense {
       coverSpot: opt.coverSpot || null, covered: false, outs: 0, said: {},
     };
     this.play = pl;
+    // 11/30 前のプレーの判定の字(アウト・ダブルプレー等)が残っていたら、次の場面では消す(審判の字だけ。回の札などは消さない)
+    { const ui = c.ui, el = ui && ui.callEl; if (el && this._umpTxt && el.classList.contains('show') && el.textContent === this._umpTxt) { clearTimeout(ui._callT); el.classList.remove('show'); } }
     if (!CAM30_OFF) { this.camFov = null; this.camFovUpdate(0); }   // 11/30 場面の始めは画角をすぐ合わせる(投げる前に投手と打者が入る)
     this.meAct = null; this.prep = null;
     this._randEV = !!opt.randEV;   // 試合・ノックの打球だけ速さを散らばらせる(試験で直接作る打球は決まった速さ)
@@ -4437,7 +4450,27 @@ export class Defense {
   placeUmps() {
     const g = this.g, inside = g && g.bases.some(Boolean);
     this.ump[1].root.position.set(22.5, 0, -25.5); this.ump[3].root.position.set(-22.5, 0, -25.5);
-    this.ump[2].root.position.set(inside ? -3 : -4.5, 0, inside ? -33 : -46);
+    if (UMP2_OFF) this.ump[2].root.position.set(inside ? -3 : -4.5, 0, inside ? -33 : -46);
+    else this.ump[2].root.position.copy(UMP2_AT);   // 走者がいても内野(投手と二塁の間)へは入らない。前は走者ありで (-3, -33) に立ち、二遊間の打球・併殺の送球にかぶっていた
+  }
+  // 塁審が自分の視界をふさぐ度合い(1 = ふさがない、0.3 まで透かす)。カメラ→球の線の近く・カメラの 4 m 以内・プレー中の画面のまん中(14 m 以内)
+  umpBlock(u) {
+    const cam = this.ctx.camera, cp = cam.position, q = u.root.position;
+    const mx = q.x, mz = q.z, my = q.y + 1.0;   // 塁審の胸の高さ
+    const hd = Math.hypot(mx - cp.x, mz - cp.z);
+    let k = hd < 4 ? Math.max(0.3, (hd - 1.5) / 2.5) : 1;
+    const pl = this.play, live = pl && pl.phase === 'live';
+    const bp = live && this.ball ? this.ballPos : null;
+    if (bp) {   // 球への線から横に 1.2 m 以内で、球より手前にいる
+      _ud.set(bp.x - cp.x, bp.y - cp.y, bp.z - cp.z); const L = _ud.length();
+      if (L > 0.5) { _ud.multiplyScalar(1 / L); const s = (mx - cp.x) * _ud.x + (my - cp.y) * _ud.y + (mz - cp.z) * _ud.z;
+        if (s > 0 && s < L + 1) { const lx = cp.x + _ud.x * s - mx, lz = cp.z + _ud.z * s - mz, ly = cp.y + _ud.y * s - my; const off = Math.hypot(lx, lz) + Math.max(0, Math.abs(ly) - 0.9); if (off < 2.0) k = Math.min(k, 0.3 + 0.7 * Math.max(0, (off - 1.2) / 0.8)); } }
+    }
+    if (live && !this.watching && hd < 14) {   // 画面のまん中(左右 10 度以内)に立っている
+      cam.getWorldDirection(_uf); const fl = Math.hypot(_uf.x, _uf.z);
+      if (fl > 0.2) { const c = ((mx - cp.x) * _uf.x + (mz - cp.z) * _uf.z) / (fl * hd); if (c > 0.97) k = Math.min(k, 1 - 0.7 * Math.min(1, (c - 0.97) / 0.015)); }
+    }
+    return k;
   }
   animateUmps(dt) {
     const bp = this.ballPos;
@@ -4447,6 +4480,7 @@ export class Defense {
       if (u.anim && u.anim.t > 0) { u.anim.t -= dt; u.set(u.anim.kind === 'safe' ? 'ump_safe' : u.anim.kind === 'out' || u.anim.kind === 'strike' ? 'ump_out' : 'ump_point'); }
       else u.set(+b === 0 ? 'crouch' : 'ready');
       if (+b !== 0 && !(bp && this.play && this.play.phase === 'live')) u.setYawToward(0, 0);
+      if (+b !== 0 && !UMP2_OFF) { const want = this.umpBlock(u), cur = u.fadeHold ?? 1; const nk = want < cur ? Math.max(want, cur - dt * 4) : Math.min(want, cur + dt * 1.5); u.fadeHold = nk > 0.995 ? null : nk; }   // 透かす時は速く(0.2 秒)、戻す時はゆっくり
       // 11/30 持ち主「本塁の審判の向きが正面に向いていない。ちゃんとボールの向きに」: 球審はファウルの合図(foulCall)で横を向いたまま、次の打席からもずっと横を向いていた。
       //   合図の間(0.9 秒)が済んだら、投げる前は投手の方、打った後は前にある球の方を向く。?oldump=1 で前の形
       if (+b === 0 && !UMP0_OFF && !(u.anim && u.anim.t > 0)) {
