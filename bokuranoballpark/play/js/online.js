@@ -344,7 +344,10 @@ class Peer {
     // 届いた一番新しい位置より先: 前の速さで少し先を読む(0.5 秒まで)
     if (B.length >= 2 && rt > B[B.length - 1].lt) {
       const a = B[B.length - 2], b = B[B.length - 1], dt = (b.lt - a.lt) / 1000, ahead = Math.min(this.d.j != null ? Math.min(1.0, this.gapAvg / 1000 + 0.25) : 0.5, (rt - b.lt) / 1000);   // 先読みは 届く間 + 0.25 秒まで(その先は止まって待つ。次が届けば なめらかにつなぐ)
-      if (dt > 0 && dt < 3.5) {
+      // 11/30 次の行が来るはずの間(届く間の平均の 2 倍+0.5 秒)を過ぎても来ない = 止まった: 先読みをやめて最後の位置へ戻す
+      //   (前は止まった人を先読みの分だけ先に置いたままにしていた。瞬間移動の後に 3 m ずれて止まり、ハイタッチの距離 3 m に届かなかった)
+      const stale = !params.has('nostale') && rt - b.lt > (this.gapAvg || 250) * 2 + 500;   // 遅れて届く時に止まって見えないよう、届く間の 2 倍+0.5 秒まで待つ
+      if (dt > 0 && dt < 3.5 && !stale) {
         const vx = (b.x - a.x) / dt, vz = (b.z - a.z) / dt, v = Math.hypot(vx, vz);
         if (v > 0.3 && v < 12) return { x: b.x + vx * ahead, y: b.y, z: b.z + vz * ahead, h: Math.atan2(-vx, -vz), a: b.a, v };
       }
