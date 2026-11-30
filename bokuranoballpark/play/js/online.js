@@ -433,6 +433,10 @@ class Online {
     if (!document.body.classList.contains('playing')) return false;   // タイトル・結果・選ぶ画面へ戻った(ui.playing(false))
     const title = document.getElementById('title'); if (title && !title.classList.contains('hide')) return false;
     if (A.replay && A.replay.on) return false;
+    // 11/30 キャリアの結果の画面の間も遊ぶ形は walk のままで、ここが通ってオンラインに入って(ほかの人の姿を出し)、決まりの窓まで出ていた。
+    //   次の試合を始めた時にその姿を片付けるのが絵の準備(main.js の modeWarm)と重なり、「第〇戦」の後に 20 秒固まっていた。キャリアの間(試合・結果・キャリアの画面)は出さない
+    try { const C = window.__career; if (C && (C.active || C.booting || (C.ui && C.ui.isOpen && C.ui.isOpen()))) return false; } catch (e) { /* キャリアが無い */ }
+    for (const id of ['carRes', 'carHub', 'result']) { const e = document.getElementById(id); if (e && !e.classList.contains('hide')) return false; }
     const room = ui.app.stadium || 'koshien'; if (!ROOMS.includes(room)) return false;
     return true;
   }
