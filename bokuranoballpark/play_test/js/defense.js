@@ -462,13 +462,19 @@ export class Defense {
   say(keys, opt) { if (this.ffw) return; commentate(this, keys, opt); }   // 実況の文の選び方・鳴らすかどうかは commentary.js
   umpCall(key, base) {
     if ((key === 'out' || key === 'safe') && !this._umpDelayed) {
-      this.later0(0.35, () => { this._umpDelayed = true; this.umpCall(key, base); this._umpDelayed = false; });
+      // 11/30 持ち主「走者なしのライナーでダブルプレーの字が一瞬出る」: 字は 0.35 秒あとに出すが、どのプレーの何アウト目かは宣告した時に決める。
+      //   前は出す時の this.play を読んでいたので、早送り(次の場面へ)の中の宣告が早送りの後に出たり、別のプレーのアウトの数で「ダブルプレー」になることがあった
+      const pl = this.play, at = { pl, outs: pl ? pl.outs || 0 : 0, ffw: !!this.ffw };
+      this.later0(0.35, () => { this._umpDelayed = at; try { this.umpCall(key, base); } finally { this._umpDelayed = false; } });
       return;
     }
     // 判定の文字(アウト・セーフ・ダブルプレー・三振)。早送り中は出さない
-    if (!this.ffw && !this.dg && this.ctx.ui && this.ctx.ui.callBanner) {
-      const pl = this.play;
-      const txt = key === 'out' ? (pl && (pl.outs || 0) >= 2 ? 'ダブルプレー' : 'アウト') : key === 'strike_out' ? '三振' : key === 'safe' ? 'セーフ' : key === 'foul' ? 'ファウル' : null;
+    const dl = this._umpDelayed && typeof this._umpDelayed === 'object' ? this._umpDelayed : null;
+    const stale = !!dl && (dl.ffw || (dl.pl && this.play && this.play !== dl.pl));   // 早送りの中の宣告・もう次のプレーが始まった宣告は字を出さない
+    if (!this.ffw && !stale && !this.dg && this.ctx.ui && this.ctx.ui.callBanner) {
+      const pl = dl ? dl.pl : this.play, outs = dl ? dl.outs : (pl ? pl.outs || 0 : 0);
+      const txt = key === 'out' ? (pl && outs >= 2 ? 'ダブルプレー' : 'アウト') : key === 'strike_out' ? '三振' : key === 'safe' ? 'セーフ' : key === 'foul' ? 'ファウル' : null;
+      if (txt) this._umpTxt = txt;
       if (txt && !(this.watching && key === 'foul')) this.ctx.ui.callBanner(txt, key);   // 11/26 ボールパークで過ごす(観戦)は「ファウル」の大きな文字を出さない(持ち主「飛んで来たら変な文字要らない」。球と審判の声で分かる)
     }
     const u = this.ump[base] || this.ump[0];
@@ -877,6 +883,8 @@ export class Defense {
       coverSpot: opt.coverSpot || null, covered: false, outs: 0, said: {},
     };
     this.play = pl;
+    // 11/30 前のプレーの判定の字(アウト・ダブルプレー等)が残っていたら、次の場面では消す(審判の字だけ。回の札などは消さない)
+    { const ui = c.ui, el = ui && ui.callEl; if (el && this._umpTxt && el.classList.contains('show') && el.textContent === this._umpTxt) { clearTimeout(ui._callT); el.classList.remove('show'); } }
     if (!CAM30_OFF) { this.camFov = null; this.camFovUpdate(0); }   // 11/30 場面の始めは画角をすぐ合わせる(投げる前に投手と打者が入る)
     this.meAct = null; this.prep = null;
     this._randEV = !!opt.randEV;   // 試合・ノックの打球だけ速さを散らばらせる(試験で直接作る打球は決まった速さ)
