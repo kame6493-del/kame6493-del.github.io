@@ -1,7 +1,7 @@
 // 11/30 夜 オンライン対戦「同じ打球で対決」(持ち主「テンポよく」「だらだらするのは良くない」「実力は反映される」「あくまでもプレイヤーの実力で戦うゲーム」)。
-// 2 人に同じ打球が同じ順で 5 球飛んでくる。それぞれ自分の画面で守り(ノックの仕組み defense.js の knock を使う)、5 球の UZR の合計で勝ち負け。
-//  - 打球: 対戦の id から決めた乱数の種を 1 球ごとに defense.rng に入れ直してから、ノックの次の 1 球(nextKnock)を作る。走者・アウト・打者の左右・打球の種類・速さ・角度は
-//    2 人でまったく同じ(作るのは各自の画面。通信の遅れで打球はずれない)。守っている間の乱数(野手の動きなど)は各自の物。
+// 2 人に同じ試合の場面が同じ順で 5 つ来る。それぞれ自分の画面で守り(12/1 夜から試合の仕組み defense.js の kind 'game'。投手が投げ、打者が打ち、走者が走る)、5 球の UZR の合計で勝ち負け。
+//  - 場面と打球: 対戦の id から決めた乱数の種で、回・点差・アウト・走者・カウント・打者の左右・打球の種類・速さ・角度を決める(下の scenesOf と planScene)。
+//    2 人でまったく同じ(作るのは各自の画面。通信の遅れで打球はずれない)。走者のリード・走る判断の始めも同じ種から。守っている間の乱数(野手の動きなど)は各自の物。
 //  - 守る位置: 各自が希望(一・二・三・遊・左・中・右・おまかせ)を出し、対戦の id のくじでどちらかの希望。捕手・投手は無し。打球はその位置へのノック(その位置で守る機会がある物)。
 //  - 公平: 能力・道具(gear.js の bonus)は効かせない。ノックは標準の野手(DIFF.std・飛び込み 1・一歩目 0・送球の補正なし)。落下点の輪・ガイドは出さない。
 //  - 1 球ずつ同時に始める: 2 人とも前の球を終えたら次へ(相手が 8 秒来なければ先へ)。1 球は打ってから 12 秒で打ち切る。
@@ -41,6 +41,9 @@ const CODE = {   // 1 球の結果の記号
   F: { t: 'ファイン', c: 'f', s: '★' }, O: { t: 'アウト', c: 'o', s: '○' }, D: { t: 'ゲッツー', c: 'o', s: '◎' },
   E: { t: 'エラー', c: 'e', s: 'E' }, H: { t: 'ヒット', c: 'h', s: 'H' }, T: { t: '味方', c: 'h', s: '-' }, N: { t: '見送り', c: 'n', s: '-' },
 };
+// 12/1 夜 記号はサーバーの決まり(FODEHTN)のまま。外野の D は「自分の送球で走者を刺した(補殺)」(フライを捕ってタッチアップを刺した・安打を拾って本塁で刺した)
+const codeT = (c, pos) => (c === 'D' && OFS.includes(pos) ? '補殺' : (CODE[c] || CODE.N).t);
+const ARM_OF = 0.45;   // career.js の外野の補殺(ARM)と同じ
 const KEY = 'r4walk.vs.v1', GO_KEY = 'r4walk.vsGo', HOME_KEY = 'r4walk.vsHome';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
@@ -55,12 +58,30 @@ const jstDay = (t) => { const d = new Date((t || Date.now()) + 9 * 3600000); ret
 
 // ------------------------------------------------------------ 今日の球場(ここだけで決める。持ち主の答えで決め方を変える時はこの関数だけ直す)
 // 日本時間の日付から、全員同じ球場・同じ昼か夜。課金の球場も入る(対戦の中では持っていなくても使える)
+// 12/1 夜 持ち主「オンラインだけですが 今日の球場と言った感じでリリースされている球場を別々にランダムに1日ずつ変わるような感じにしてください」:
+//   出ている球場(STADIUMS のうち since が未来の物・hidden/hide の物を除く)を 1 日 1 つずつ。一回りするまで同じ球場は出さない。
+//   並びは日本時間の日付の通し番号から: 一回り(球場の数の日)ごとに種 vsround:{回り}:{球場の並び} でかき混ぜる。回りの区切りで前の最後と次の最初が同じなら、次の 1 つ目と 2 つ目を入れ替える。
+//   昼か夜かはその日の種から(屋内の球場も同じ決め方。札の言葉だけ「試合の照明」)。?vspark=<id>(&vstime=night)で決め打ち(試験)
+const DAY_MS = 86400000;
+const jstDayNo = (t) => Math.floor(((t || Date.now()) + 9 * 3600000) / DAY_MS);
+export function vsPool(t) {
+  const day = jstDay(t);
+  return STADIUMS.filter((s) => !s.hidden && !s.hide && !(s.since && String(s.since) > day)).map((s) => s.id);
+}
+function vsRound(pool, c) {
+  const a = pool.slice(), r = mulberry(hash32(`vsround:${c}:${pool.join(',')}`));
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
 export function vsParkOf(t) {
   const day = jstDay(t), ids = STADIUMS.map((s) => s.id);
   const fx = params.get('vspark');
   if (fx && ids.includes(fx)) return { day, id: fx, time: params.get('vstime') === 'night' ? 'night' : 'day' };
+  const pool = vsPool(t), N = pool.length || 1, D = jstDayNo(t), c = Math.floor(D / N), k = D - c * N;
+  const cur = vsRound(pool, c);
+  if (N >= 2) { const prev = vsRound(pool, c - 1); if (cur[0] === prev[N - 1]) [cur[0], cur[1]] = [cur[1], cur[0]]; }
   const h = hash32('bokura_vs:' + day);
-  return { day, id: ids[h % ids.length], time: (h >>> 9) & 1 ? 'night' : 'day' };
+  return { day, id: cur[k] || ids[0], time: (h >>> 9) & 1 ? 'night' : 'day' };
 }
 // 対戦の id から守る位置(A = uid の小さい方の希望、B = 大きい方の希望)
 export function pickPos(mid, wa, wb) {
@@ -71,27 +92,62 @@ export function pickPos(mid, wa, wb) {
   return w;
 }
 export const ballSeed = (mid, i) => hash32(`ball:${mid}:${i}`);
-// 12/1 深夜 持ち主「明らかに取れないボールとかあるから ギリギリの打球とかで良い感じにして」: 打球の選び方。
-//  5 球の並び(易しい E・ギリギリ M・難しい H)を対戦の id で決め、1 球ごとに候補の種(j = 0 は前と同じ ball:{mid}:{i}、ほかは ball:{mid}:{i}:{j})を
-//  j の順に作って確かめ、普通の野手がアウトにする割合 p が帯に入る最初の物を使う。2 人とも同じ順・同じ確かめ方なので同じ打球になる。
-//  守る機会の無い打球(ファウルの仲間・線際のゴロ)と、同じ対戦で出た打ち方は外す。帯に入る物が無ければ帯に一番近い物。
-export const BANDS = { E: [0.82, 0.98], M: [0.4, 0.8], H: [0.3, 0.4] };   // 飛び込む・跳ぶ打球は outProb の作りで 0.35・0.4 が上限なので、難しい H はその辺り
-const ORDERS = ['EMMHM', 'MEMHM', 'EMHMM', 'MMEMH', 'EMMMH', 'MEHMM'];
-export const ballOrder = (mid) => ORDERS[hash32('order:' + mid) % ORDERS.length];
+// 12/1 夜 持ち主「オンライン対戦だけど ノックじゃなくてランナーが普通の試合状況みたいになるようにしてよ 飛んでくるボールとかは状況は与えられたやつと同じになるように」「普通の試合です」:
+//   守備は試合のモード(defense.js の kind 'game')で、投手が投げて打者が打ち、走者は本物の試合の決まり(brain.js)で走る。5 つの場面は対戦の id と守る位置から始めに決める
+//   (回・点差・アウト・走者・ボールとストライク・打者の左右・どんな場面か)。前の球の結果では次の場面を変えない。2 人とも同じ場面・同じ打球・同じ走者の初めの動き。
+//  - 場面の型(内野): 併殺(一塁に走者のゴロ)・本塁(三塁に走者のゴロ。終盤の接戦は前進守備)・進塁(二塁に走者のゴロ)・帰塁(走者のいるライナー)・2 死(走者は打った瞬間に走る)・走者なし
+//    (外野): タッチアップ(三塁に走者のフライ)・本塁へ(二塁に走者の前に落ちそうな当たり)・三塁へ(一塁に走者の前に落ちそうな当たり)・2 死・走者なし
+//    5 つのうち走者のいる場面は 4 つ以上。
+//  - 打球: 場面ごとに型(ゴロ・ライナー・フライ)と難しさの帯(易しい E・ギリギリ M・難しい H・前に落ちそうな C)を決め、その帯の種類(defense.js の varietyBall の want)で
+//    候補の種(j = 0 は ball:{mid}:{i}、ほかは ball:{mid}:{i}:{j})を j の順に作って確かめ、普通の野手がアウトにする割合 p が帯に入る最初の物を使う。候補は 1 場面 4 まで。
+//    確かめるのはその場面の始め(走者を置いて場面の札を出す前)で、1 こまに 14 ms まで(画面を止めない)。対戦の始めにまとめて計算しないので、始めの待ちは無い。
+export const BANDS = { E: [0.82, 0.98], M: [0.4, 0.8], H: [0.3, 0.4], C: [0.3, 0.8] };   // 飛び込む・跳ぶ打球は outProb の作りで 0.35・0.4 が上限なので、難しい H はその辺り
 export const candSeed = (mid, i, j) => (j === 0 ? ballSeed(mid, i) : hash32(`ball:${mid}:${i}:${j}`));
-const CAND_MAX = 14, PLAN_MS = 14;   // 候補は 1 球 14 まで。1 回の呼び出しで確かめるのは 14 ms まで(画面を止めない)
-// 型ごとに、出にくくする打球の種類(defense.js の varietyBall は「直前に出た種類」を 0.15 倍にする。その覚えに初めから入れておく。2 人とも同じ)
-const BIAS = { E: ['dive', 'jump', 'through', 'back', 'foul'], M: ['easy', 'foul', 'through'], H: ['easy', 'step', 'foul', 'through'] };
-// 外野は outProb の作り(8 m/s で追う)で、走れば届くフライはほぼ全部 0.98 になる。ギリギリ・難しいは前へ・背走・飛び込む・跳ぶの種類から
-const BIAS_OF = { E: BIAS.E, M: ['easy', 'step', 'foul', 'through', 'hard'], H: ['easy', 'step', 'run', 'foul', 'through', 'hard', 'charge'] };
-// 12/1 持ち主「ノックじゃなくてランナーが普通の試合状況みたいに」の一歩目: 5 つの場面の回と点差を対戦の id で決める(2 人で同じ。前の球の結果では変えない)。
-//   走者・アウト・打者の左右は今まで通り打球の種から(ノックの場面の決め方)。回・点差は場面の札(ui.situation)の見出しに出す
-export function scenesOf(mid) {
-  const r = mulberry(hash32('scene:' + mid)), L = [];
+const CAND_MAX = 4, PLAN_MS = 14, SIT_T = 0.55;   // 候補は 1 場面 4 まで・1 こま 14 ms まで。投げ始めまでの間 0.55 秒(投球の動き 1.05 秒と合わせて打つまで 1.6 秒)
+// 帯ごとに作る打球の種類(varietyBall の want。回っていく順に試す)
+const WANTS = {
+  ground: { E: ['easy', 'step'], M: ['run', 'dive', 'charge', 'run'], H: ['dive', 'run', 'hop'] },
+  liner: { E: ['easy', 'hard'], M: ['jump', 'hard', 'dive'], H: ['jump', 'dive'] },
+  // 外野は outProb の作り(8 m/s で追う)で、走れば届くフライ・前へのポテンはほぼ 0.98。ギリギリ・難しい・前に落ちそうな当たりは 背走・飛び込む・跳ぶ から
+  //   前に落ちる打球(飛び込む dive)は outProb では 0.02〜0.05(普通の野手は捕れない = 捕れば大きくプラス・捕れなくても 0)。届くのは varietyBall の reachClass で確かめてある。
+  //   帯 C(前に落ちそうな当たり)だけはこれを帯の中と見る(飛び込むか、ワンバウンドで止めて本塁・三塁で刺すかの判断)
+  fly: { E: ['easy', 'step', 'charge'], M: ['jump', 'back', 'back'], H: ['jump', 'back', 'jump'], C: ['dive', 'jump', 'dive', 'back'] },
+};
+// 場面の型。b: 走者(一・二・三塁)の候補、o: アウトの候補、cat: 打球の型、band: 帯の候補
+const SC_IF = {
+  dp: { t: '併殺', b: ['100', '110', '101'], o: [0, 1], cat: 'grounder', band: 'EM' },
+  home: { t: '本塁', b: ['001', '011', '111', '101'], o: [0, 1], cat: 'grounder', band: 'EM' },
+  adv: { t: '進塁', b: ['010', '110'], o: [0, 1], cat: 'grounder', band: 'MH' },
+  liner: { t: '帰塁', b: ['100', '110', '010'], o: [0, 1], cat: 'liner', band: 'MH' },
+  two: { t: '2死', b: ['010', '110', '111', '011'], o: [2], cat: 'grounder', band: 'MH' },
+  none: { t: '走者なし', b: ['000'], o: [0, 1, 2], cat: 'grounder', band: 'MH' },
+};
+const SC_OF = {
+  tagup: { t: 'タッチアップ', b: ['001', '011', '101', '111'], o: [0, 1], cat: 'fly', band: 'EM' },
+  hit: { t: '本塁へ', b: ['010', '110', '011'], o: [0, 1, 2], cat: 'fly', band: 'C' },
+  first3: { t: '三塁へ', b: ['100', '101'], o: [0, 1], cat: 'fly', band: 'CM' },
+  two: { t: '2死', b: ['010', '110', '111'], o: [2], cat: 'fly', band: 'MH' },
+  none: { t: '走者なし', b: ['000'], o: [0, 1, 2], cat: 'fly', band: 'MH' },
+};
+const COUNTS = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [3, 2], [0, 2], [2, 0]];
+// 5 つの場面(2 人で同じ。前の球の結果では変えない)。pos は守る位置(内野と外野で型が違う)
+export function scenesOf(mid, pos = 'SS') {
+  const r = mulberry(hash32('scene:' + mid)), of = OFS.includes(pos), T = of ? SC_OF : SC_IF, pick = (a) => a[Math.floor(r() * a.length)];
+  const kinds = of ? ['tagup', 'hit', 'first3', 'two', pick(['tagup', 'hit', 'none'])] : ['dp', 'home', pick(['adv', 'liner']), 'two', pick(['liner', 'adv', 'none', 'dp'])];
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  if (kinds[0] === 'none') [kinds[0], kinds[1]] = [kinds[1], kinds[0]];   // 1 つ目は走者のいる場面から
   let inn = 5 + Math.floor(r() * 3), us = Math.floor(r() * 5), them = Math.max(0, us + Math.floor(r() * 5) - 2);
-  for (let i = 0; i < BALLS; i++) { L.push({ inn, us, them }); if (r() < 0.55 && inn < 9) inn++; if (r() < 0.3) them++; }
+  const L = [];
+  for (let i = 0; i < BALLS; i++) {
+    const k = kinds[i], S = T[k], bs = pick(S.b), [b, s] = pick(COUNTS);
+    let cat = S.cat; if (k === 'two' && !of && r() < 0.35) cat = 'liner';
+    L.push({ i, k, t: S.t, inn, us, them, outs: pick(S.o), bases: [...bs].map((x) => x === '1'), b, s, hand: r() < 0.3 ? 'L' : 'R', cat, band: pick([...S.band]), pa: 2 + Math.floor(r() * 30) });
+    if (r() < 0.55 && inn < 9) inn++; if (r() < 0.3) them++;
+  }
   return L;
 }
+const BASE_S = (bs) => { const n = ['一', '二', '三'].filter((x, k) => bs[k]); return !n.length ? '走者なし' : n.length === 3 ? '満塁' : n.join('・') + '塁'; };
+export const sceneText = (sc) => `${sc.inn}回表 ${sc.them}-${sc.us} ${sc.outs}死 ${BASE_S(sc.bases)} ${sc.b}-${sc.s} ${sc.hand === 'L' ? '左' : '右'}打者`;
 // 12/1 持ち主「対戦相手のリプレイとかは最後に見れるように 相手がどんな感じで処理したか分かるような感じ」:
 //   1 球ごとに自分の位置(1 秒に 10 点・小数 1 桁)・捕った時刻・投げた時刻と先を短い文字にして m/{mid}/{uid}/v で送る(5 球を / でつなぐ。6000 字まで)。
 //   1 球: 「x,z;x,z;…~捕った秒~投げた秒,先の x,先の z」。打球の道筋は 2 人で同じなので送らない(自分の画面の物を使う)。結果の画面で上から見た図で再生する
@@ -141,12 +197,15 @@ const uzTxt = (n) => (n >= 0 ? '+' : '−') + (Math.abs(n) / 100).toFixed(2);
 
 // ------------------------------------------------------------ 1 球の UZR(career.js の afterPlay の 11/28 の形に合わせる。対戦では内野のライナー・小飛球も数える)
 //  b: その球の「普通の野手がアウトにする割合」p と併殺の見込み(自分の画面で出した物)、code: 結果の記号
+//  12/1 夜 走者のいる場面: 外野の D は補殺(範囲はアウト + ARM 0.45)。外野へのゴロは範囲に入れない(career.js と同じ。本物の UZR は外野のゴロを数えない)
 export function ballUZR(K, pos, b, code) {
   if (!K || !b || !code || code === 'N') return 0;
   const of = OFS.includes(pos), RV = of ? 0.83 : 0.75, EAVG = of ? K.EAVG_OF : K.EAVG_IF;
-  if (code === 'E') return K.uzrRange(pos, b.p, 'err') - (1 - EAVG) * RV;
-  let u = K.uzrRange(pos, b.p, code === 'H' ? 'miss' : code === 'T' ? 'other' : 'out') + EAVG * RV;
-  if (b.dpR != null && b.r1 && b.outs < 2 && (code === 'O' || code === 'F' || code === 'D')) u += (code === 'D' ? 1 - b.dpR : -b.dpR) * K.DP_RV[b.outs];
+  const noRng = of && (b.type === 'grounder' || b.type === 'bunt');
+  if (code === 'E') return (noRng ? 0 : K.uzrRange(pos, b.p, 'err')) - (1 - EAVG) * RV;
+  let u = (noRng ? 0 : K.uzrRange(pos, b.p, code === 'H' ? 'miss' : code === 'T' ? 'other' : 'out')) + EAVG * RV;
+  if (of && code === 'D') u += ARM_OF;
+  else if (b.dpR != null && b.r1 && b.outs < 2 && (code === 'O' || code === 'F' || code === 'D')) u += (code === 'D' ? 1 - b.dpR : -b.dpR) * K.DP_RV[b.outs];
   return u;
 }
 const toI = (u) => Math.round((Number.isFinite(u) ? u : 0) * 100);
@@ -267,17 +326,27 @@ class Versus {
       if (V.starting) { V.starting = false; V.onBegin(this); }
       return r;
     };
-    const nk = d.nextKnock; this._nk = nk;
-    d.nextKnock = function (...x) {
-      if (!V.inMatch()) return nk.apply(this, x);
-      return V.nextBall(this, () => nk.apply(this, x));
+    // 12/1 夜 対戦は試合のモード(kind 'game')。次の場面は試合の早送り(nextPA)ではなく、始めに決めた 5 つの場面から(next を包む。nextPA は観戦 watch.js が包むので触らない)
+    const nx = d.next;
+    d.next = function (...x) {
+      if (V.inMatch() && this.kind === 'game') return V.nextScene(this);
+      return nx.apply(this, x);
     };
     const sp = d.startPlay;
     d.startPlay = function (...x) {
       const r = sp.apply(this, x);
-      try { if (V.inMatch() && this.kind === 'knock' && this.play && !this.play._vs && V.m.cur) V.onPlay(this, this.play); } catch (e) { console.warn('versus startPlay', e); }
+      try { if (V.inMatch() && this.kind === 'game' && this.play && !this.play._vs && V.m.cur && V.m.cur.started) V.onPlay(this, this.play); } catch (e) { console.warn('versus startPlay', e); }
       return r;
     };
+    // 外野の補殺: 自分の送球をほかの野手が受けてアウトにした(career.js の outsBy と同じ見方。対戦の間だけ印を付ける)
+    for (const fn of ['tagBase', 'tagRunner']) {
+      const of0 = d[fn];
+      d[fn] = function (pl, ...x) {
+        const o0 = pl ? pl.outs || 0 : 0, r = of0.call(this, pl, ...x);
+        try { if (V.inMatch() && pl && pl._vs && (pl.outs || 0) > o0 && x[1] !== 'me' && pl.thrown && pl.thrown.from === 'me') pl._vsA = true; } catch (e) { /* */ }
+        return r;
+      };
+    }
     const cp = d.closePlay;
     d.closePlay = function (pl) {
       const r = cp.call(this, pl);
@@ -291,6 +360,10 @@ class Versus {
         const pl = this.play;
         if (V.inMatch() && pl && pl._vs && pl.endT == null && pl.phase !== 'pre' && pl.t > pl.contactT + PLAY_CAP) { V.note('cap ' + pl._vs.i); this.finishPlay(pl, null); }
         if (V.inMatch() && pl && pl._vs && pl.t >= pl.contactT) V.rpTick(this, pl);
+        if (V.inMatch() && pl && pl._vs && pl.phase !== 'pre') {
+          if (!pl._vsRun) { pl._vsRun = true; pl.helpK = 0; V.runLog(this, pl); }   // 打った瞬間: 初めての人の捕る手助けは対戦では効かせない(公平)。走者の打った瞬間の判断を記録(試験で 2 人を比べる)
+          if (pl.endT != null && !pl._vsEnd) { pl._vsEnd = true; pl.endT = Math.min(pl.endT, 0.9); }   // テンポ: 判定の後の間は 0.9 秒まで(試合は 1.15 秒)
+        }
       } catch (e) { /* */ }
       return r;
     };
@@ -300,8 +373,8 @@ class Versus {
     // タイトルへ戻ったら抜ける(対戦の途中なら負け)
     const ot = ui.app.toTitle;
     ui.app.toTitle = function (...x) { try { V.leave(); } catch (e) { console.warn(e); } return ot.apply(this, x); };
-    // 場面の札に回と点差(対戦の間だけ。守っている側から見た「○回表 相手-自分」)
-    if (ui.situation) { const os = ui.situation.bind(ui); ui.situation = function (o) { try { const M = V.m; if (V.inMatch() && M && M.cur && o && !o.head) { const sc = (M.scenes || [])[M.cur.i]; if (sc) o = { ...o, head: `${sc.inn}回表 ${sc.them}-${sc.us}` }; } } catch (e) { /* */ } return os(o); }; }
+    // 場面の札に回と点差・カウント・打者の左右(対戦の間だけ。守っている側から見た「○回表 相手-自分」)
+    if (ui.situation) { const os = ui.situation.bind(ui); ui.situation = function (o) { try { const M = V.m; if (V.inMatch() && M && M.cur && o) { const sc = (M.scenes || [])[M.cur.i]; if (sc) o = { ...o, head: `${sc.inn}回表 ${sc.them}-${sc.us} ・ ${sc.b}-${sc.s} ・ ${sc.hand === 'L' ? '左' : '右'}打者`, ms: Math.max(o.ms || 0, 1500) }; } } catch (e) { /* */ } return os(o); }; }
     const oi = ui.isOpen.bind(ui);
     ui.isOpen = function () { return oi() || V.isOpen(); };
     // 左上の点数板の「ノック 2 / 5本」は対戦の間「対戦 2 / 5球」(ui.js の boardHTML の後で字だけ替える)
@@ -364,9 +437,10 @@ class Versus {
     const w = this.rec.want || 'any';
     const posB = [...POS7, 'any'].map((p) => `<button type="button" data-pos="${p}" class="${p === w ? 'on' : ''}${p === 'any' ? ' any' : ''}">${POS_S[p]}</button>`).join('');
     const tm = st.indoor ? (P.time === 'night' ? '試合の照明' : '昼') : (P.time === 'night' ? 'ナイター' : 'デーゲーム');
+    const tmr = params.get('vspark') ? null : STADIUMS.find((s) => s.id === vsParkOf(this.net.now() + DAY_MS).id);   // 明日の球場(小さく)
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet">
       <div class="cTop"><button class="cBack" data-a="back">戻る</button><h1 class="cLogo">オンライン対戦</h1></div>
-      <div class="cPanel cDark vsPark"><img src="img/stadium_thumbs/${esc(P.id)}.jpg" alt=""><div><small>今日の球場</small><b>${esc(st.name)}</b><span>${tm}</span></div></div>
+      <div class="cPanel cDark vsPark"><img src="img/stadium_thumbs/${esc(P.id)}.jpg" alt=""><div><small>今日の球場</small><b>${esc(st.name)}</b><span>${tm}</span>${tmr ? `<em class="vsTmr">明日は ${esc(tmr.name)}</em>` : ''}</div></div>
       ${this.nameHtml()}
       <div class="vsRule">同じ試合の場面を 5 つ。走者もいる本物の場面で、UZR の合計で勝負。能力・道具の差はなし</div>
       <div class="cPanel cDark"><div class="vsLab">守りたい位置</div><div class="cPosBtns vsPos">${posB}</div></div>
@@ -449,7 +523,7 @@ class Versus {
     if (P.id !== cur && A.ui.app.setStadium) {
       try {
         if (!sessionStorage.getItem(HOME_KEY)) { let h = null; try { h = (JSON.parse(localStorage.getItem('r4walk.sel') || '{}') || {}).stadium; } catch (e) { /* */ } sessionStorage.setItem(HOME_KEY, h || cur); }
-        sessionStorage.setItem(GO_KEY, JSON.stringify({ t: Date.now() }));
+        sessionStorage.setItem(GO_KEY, JSON.stringify({ t: Date.now(), id: P.id }));   // 12/1 夜 id: アプリの鍵(shop/gate.js)が持っていない球場でも対戦の時だけ開く
       } catch (e) { /* 使えない時はこの球場のまま */ }
       if (sessionStorage.getItem(GO_KEY)) { this.showSearch('今日の球場へ移動しています…'); A.ui.app.setStadium(P.id); return; }
     }
@@ -585,25 +659,27 @@ class Versus {
   // ------------------------------------------------ 対戦
   begin(o) {
     const A = this.app, ui = this.ui;
-    this.m = { ...o, scenes: scenesOf(o.mid), i: 0, cur: null, balls: [], my: [], myU: [], opp: { ...o.opp, r: '', u: [], i: -1, t: 0, z: null, joined: false }, readyAt: Date.now(), doneAt: [], t0: Date.now(), ended: false };
+    const ord = [1, 2, 3, 4, 5, 6, 7, 8, 9], ro = mulberry(hash32('order:' + o.mid)); for (let k = 8; k > 0; k--) { const j = Math.floor(ro() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; }   // 攻める側の打順(背番号。2 人で同じ)
+    this.m = { ...o, scenes: scenesOf(o.mid, o.pos), order: ord, plan: [], i: 0, cur: null, balls: [], my: [], myU: [], opp: { ...o.opp, r: '', u: [], i: -1, t: 0, z: null, joined: false }, readyAt: Date.now(), doneAt: [], t0: Date.now(), ended: false };
     this.state = 'match';
+    { const fx0 = document.getElementById('vsFx'); if (fx0) fx0.remove(); clearTimeout(this._fxT); }   // 前の勝ちの演出が残っていたら消す
     if (!o.bot) LS.set(LIVE_KEY, { mid: o.mid, me: o.me, opp: o.opp.uid, pos: o.pos, bot: false, t: Date.now() });
     this.hideScreen();
     this.renderHud();
     this.starting = true;
     try { ui.hideAll(); } catch (e) { /* */ }
-    A.startMode({ ...(ui.sel || {}), mode: 'knock', pos: o.pos, count: BALLS, time: o.park.time, stadium: A.ui.app.stadium });
+    A.startMode({ ...(ui.sel || {}), mode: 'game', pos: o.pos, count: BALLS, time: o.park.time, stadium: A.ui.app.stadium });   // 12/1 夜 ノック → 試合のモード
     if (this.starting) { this.starting = false; this.onBegin(this.d); }
     this.intro(o.bot ? 'VS ボット' : `VS ${o.opp.n}`, POS_L[o.pos] + (o.bot ? ' ・ 相手が見つからなかったので' : ''), this.m);
     if (!o.bot) this.oppInfo(this.m);
     if (!o.bot) { this.pushMine(); this.pollT = setInterval(() => this.poll(), POLL_MS); }
     this.note('begin ' + o.mid + ' ' + o.pos);
+    this.m.scenes.forEach((sc) => this.note(`scene ${sc.i} ${sc.k} ${sceneText(sc).replace(/ /g, '_')} ${sc.cat} ${sc.band}`));
   }
   onBegin(d) {
     if (!d) return;
     // 全員同じ能力・道具なし(ノックの標準の野手)
     d.throwMod = null; d.cpuArmK = null; d.diveK = 1; d.startK = 0;
-    if (d.knock) { d.knock.N = BALLS; d.knock.n = 0; }
   }
   // 12/1 深夜 持ち主「対戦相手とマッチングしたら相手の情報(戦績)とか見れるように」: VS の札に 2 人の札(着せ替えの枠・ユニフォームの色・称号)と相手の戦績。
   //   戦績は r/{相手} を読んで後から入れる(待たない。札の時間は前と同じ 1.7 秒、読めたのが遅い時だけ少し延ばす。最長 2.4 秒)
@@ -654,96 +730,119 @@ class Versus {
     if (i === 0) return O.joined || Date.now() - M.readyAt > WAIT_MS;
     return O.r.length >= i || Date.now() - (M.doneAt[i - 1] || 0) > WAIT_MS;
   }
-  nextBall(d, make) {
+  // 12/1 夜 次の場面(defense.js の next から毎こま呼ばれる。d.wait = -1 で次のこまにまた来る)
+  //  1. 場面を置く(回・点差・アウト・走者・カウント・打者の左右。走者のリードは場面の種から)
+  //  2. 打球を決める(候補を 1 こまに 14 ms まで確かめる)
+  //  3. 2 人とも前の球を終えたら(相手は 8 秒まで待つ)投げる。1 つ目は VS の札が 1.2 秒出てから
+  nextScene(d) {
     const M = this.m;
+    d.wait = -1;
     if (M.ended) { d.wait = 0.3; return; }
     if (M.i >= BALLS) { d.wait = 0.2; this.finish(); return; }
-    if (!M.plan) {   // 5 球をはじめに決める(VS の札の間に、少しずつ。決まるまでは次の球へ進まない)
-      if (!M.planIt) M.planIt = this.planBalls(d);
-      const t0 = performance.now();
-      while (!M.plan && performance.now() - t0 < PLAN_MS) M.planIt.next();
-      if (!M.plan) { d.wait = 0.03; return; }
-    }
-    if (!this.canStart(M.i)) {
-      d.wait = 0.12;
-      if (M.i === 0 && !M.bot && !M.opp.joined && Date.now() - M.readyAt > WAIT_MS) { this.abortNoShow(); }
-      return;
-    }
-    if (M.i === 0 && !M.bot && !M.opp.joined) { this.abortNoShow(); return; }
     const i = M.i;
-    M.cur = { i, t0: Date.now() };
-    const pb = M.plan && M.plan[i];
-    d.rng = mulberry(pb ? pb.seed : ballSeed(M.mid, i));   // 2 人で同じ打球(走者・アウト・打者の左右・種類・速さ・角度)
-    d._lastKinds = ((pb && pb.bias) || []).slice(); d._lastLabels = [];   // 前に遊んだノックの打球の覚え(端末ごとに違う)で選び方が変わらないように。確かめた時と同じ覚えにする
-    if (d.knock) { d.knock.n = i; d.knock.N = BALLS; }
-    make();
+    if (!M.cur || M.cur.i !== i) { this.setupScene(d, i); M.cur = { i, t0: Date.now(), it: this.planScene(d, i), started: false }; }
+    const c = M.cur;
+    if (c.started) { d.wait = 0.3; return; }
+    if (c.it) {
+      const t0 = performance.now(); let r;
+      do { r = c.it.next(); } while (!r.done && performance.now() - t0 < PLAN_MS);
+      if (!r.done) return;
+      c.it = null;
+    }
+    if (!this.canStart(i)) {
+      if (i === 0 && !M.bot && !M.opp.joined && Date.now() - M.readyAt > WAIT_MS) { this.abortNoShow(); return; }
+      d.wait = 0.1; return;   // 0.1 秒ごとに見る
+    }
+    if (i === 0 && !M.bot && !M.opp.joined) { this.abortNoShow(); return; }
+    if (i === 0 && Date.now() - (this._introAt || 0) < 1200) return;   // VS の札を 1.2 秒は見せてから投げる
+    this.startScene(d, i);
+  }
+  setupScene(d, i) {
+    const M = this.m, sc = M.scenes[i], g = d.g;
+    Object.assign(g, { inning: sc.inn, half: 'top', score: { them: sc.them, us: sc.us }, outs: sc.outs, bases: sc.bases.slice(), balls: sc.b, strikes: sc.s, hand: sc.hand, over: false, result: null, pa: sc.pa, numSnap: null, awayOrder: M.order.slice() });
+    d.contPA = false; d._sitKey = null;
+    d.rng = mulberry(hash32(`run:${M.mid}:${i}`));   // 走者のリード・積極さは場面の種から(2 人で同じ)
+    d.applyAlignment(); d.snapHome(); d.layRunners();
+    this.note(`runners ${i} ${(d.runners || []).map((r) => `${r.base}:${r.num}:${f1(r.lead0)}:${Math.round(r.aggr * 100)}:${f1(r.vmax)}`).join(' ') || '-'} align=${(d.align && d.align.tags || []).join('/') || '-'}`);
     this.renderHud();
   }
-  // 候補の種 1 つで打球を作ってみる(ノックの nextKnock をそのまま通し、startPlay の手前で止める。打球の道筋は打球の種だけで決まる)
-  probe(d, seed, bias) {
-    const nk = this._nk; if (!nk) return null;
-    const own = Object.prototype.hasOwnProperty.call(d, 'showSituation'), ss = d.showSituation, sp = d.startPlay, lk = d._lastKinds, ll = d._lastLabels;
-    let opt = null;
-    d.rng = mulberry(seed); d._lastKinds = (bias || []).slice(); d._lastLabels = [];
-    d.startPlay = (o) => { opt = o; }; d.showSituation = () => 0;
-    try { nk.call(d); } finally { d.startPlay = sp; if (own) d.showSituation = ss; else delete d.showSituation; d._lastKinds = lk; d._lastLabels = ll; }
-    if (!opt || !opt.make) return null;
-    const p0 = d.homeOf(d.my).clone().set(-1.1, 1.05, -1.3);   // startPlay のノックの打つ所と同じ
-    const sr = d._randEV; d._randEV = !!opt.randEV;
-    let batted = null; try { batted = opt.make(p0); } finally { d._randEV = sr; }
-    let p = 0.5; try { if (this.K && this.K.outProb) p = this.K.outProb(d, { batted }); } catch (e) { /* */ }
-    return { seed, p: Math.round(p * 1000) / 1000, kb: opt.kb || '', kind: opt.kind || '', foul: opt.kind === 'foul' || NO_CHANCE.test(opt.kb || '') };
+  // その場面の打球の候補を作って確かめる(startPlay の手前まで。打球の道筋は候補の種と場面だけで決まる)
+  probe(d, sc, seed, want) {
+    d.rng = mulberry(seed); d._lastKinds = []; d._lastLabels = [];
+    const vb = d.varietyBall(sc.cat, want);
+    if (!vb || !vb.make) return null;
+    const sr = d._randEV; d._randEV = true;
+    let batted = null; try { batted = vb.make(d.contactPoint()); } finally { d._randEV = sr; }
+    const o = { batted }; let p = 0.5;
+    try { if (this.K && this.K.outProb) p = this.K.outProb(d, o); } catch (e) { /* */ }
+    return { seed, want, p: Math.round(p * 1000) / 1000, dpR: o._carDpR != null ? o._carDpR : null, kb: vb.label || '', kind: vb.kind || '', type: vb.type, L: vb.L, star: vb.star, make: vb.make, foul: vb.kind === 'foul' || NO_CHANCE.test(vb.label || '') };
   }
-  * planBalls(d) {
-    const M = this.m, ord = ballOrder(M.mid), used = new Set(), plan = [], t0 = performance.now(), n0 = d.knock ? d.knock.n : 0;
-    let tries = 0;
-    const BB = OFS.includes(d.my) ? BIAS_OF : BIAS;
-    for (let i = 0; i < BALLS; i++) {
-      const band = BANDS[ord[i]];
-      let pick = null, best = null, bestD = 1e9;
-      if (d.knock) { d.knock.n = i; d.knock.N = BALLS; }
-      const cmax = OFS.includes(d.my) ? CAND_MAX + 10 : CAND_MAX;   // 外野は易しい当たりばかりになりやすいので候補を多めに
-      for (let j = 0; j < cmax && !pick; j++) {
-        let c = null; tries++;
-        try { c = this.probe(d, candSeed(M.mid, i, j), BB[ord[i]]); } catch (e) { this.note('probe ' + e.message); }
-        if (d.knock) d.knock.n = n0;
-        yield;
-        if (this.m !== M) return;
-        if (d.knock) { d.knock.n = i; d.knock.N = BALLS; }
-        if (!c || c.foul) continue;
-        c.j = j;
-        // 帯からの離れ。0.3 未満(普通の野手でもまず捕れない)は帯に一番近くても選ばない(ほかに無い時だけ)
-        const dist = (c.p < band[0] ? band[0] - c.p : c.p > band[1] ? c.p - band[1] : 0) + (used.has(c.kb) ? 0.05 : 0) + (c.p < 0.3 ? 1 : 0);
-        if (dist === 0) pick = c; else if (dist < bestD) { bestD = dist; best = c; }
-      }
-      pick = pick || best || { seed: candSeed(M.mid, i, 0), p: null, j: 0, kb: '' };
-      pick.band = ord[i]; pick.bias = BB[ord[i]]; used.add(pick.kb); plan.push(pick);
+  * planScene(d, i) {
+    const M = this.m, sc = M.scenes[i], t0 = performance.now();
+    const W = (WANTS[sc.cat === 'grounder' ? 'ground' : sc.cat === 'liner' ? 'liner' : 'fly'] || WANTS.fly)[sc.band] || WANTS.fly.M, band = BANDS[sc.band] || BANDS.M;
+    const w0 = hash32(`want:${M.mid}:${i}`) % W.length;
+    let pick = null, best = null, bestD = 1e9, tries = 0, pmax = 0;
+    const cmax = OFS.includes(M.pos) ? CAND_MAX + 2 : CAND_MAX;   // 外野は帯に入る打球が少ないので候補を 2 つ多く
+    for (let j = 0; j < cmax && !pick; j++) {
+      if (j > 0) yield;
+      if (this.m !== M) return;
+      let c = null; tries++;
+      const tp = performance.now();
+      try { c = this.probe(d, sc, candSeed(M.mid, i, j), W[(w0 + j) % W.length]); } catch (e) { this.note('probe ' + e.message); }
+      pmax = Math.max(pmax, performance.now() - tp);
+      if (c) this.note(`cand ${i} ${j} ${c.want} ${c.kind} ${c.p}${c.foul ? ' foul' : ''}`);
+      if (!c || c.foul) continue;
+      c.j = j;
+      // 帯からの離れ。0.3 未満(普通の野手でもまず捕れない)は帯に一番近くても選ばない(ほかに無い時だけ)。前の場面と同じ打ち方は少し避ける
+      const dist = sc.band === 'C' && c.kind === 'dive' ? (M.plan.some((x) => x && x.kb === c.kb) ? 0.05 : 0) : (c.p < band[0] ? band[0] - c.p : c.p > band[1] ? c.p - band[1] : 0) + (M.plan.some((x) => x && x.kb === c.kb) ? 0.05 : 0) + (c.p < 0.3 ? 1 : 0);
+      if (dist === 0) pick = c; else if (dist < bestD) { bestD = dist; best = c; }
     }
-    if (d.knock) d.knock.n = n0;
-    M.plan = plan;
-    this.note(`plan ${ord} ${plan.map((x) => `${x.band}:${x.p}:${x.j}`).join(' ')} ${tries}本 ${Math.round(performance.now() - t0)}ms`);
+    if (!pick) pick = best;
+    if (!pick) { const c = this.probe(d, { ...sc, cat: null }, candSeed(M.mid, i, 99), null); pick = c || null; if (pick) pick.j = 99; }
+    if (this.m !== M) return;
+    pick.band = sc.band;
+    M.plan[i] = pick;
+    this.note(`plan ${i} ${sc.band} ${pick.p} ${pick.j} ${pick.want || '-'} ${pick.kb.replace(/ /g, '_')} ${tries}本 ${Math.round(performance.now() - t0)}ms max${Math.round(pmax)}ms`);
+  }
+  startScene(d, i) {
+    const M = this.m, pk = M.plan[i];
+    M.cur.started = true;
+    d.rng = mulberry(hash32(`live:${M.mid}:${i}`));   // 投げてから先の乱数も場面の種から(走者の判断の始めは 2 人で同じ)
+    d._lastKinds = []; d._lastLabels = [];
+    d.g.scenes = (d.g.scenes || 0) + 1;
+    d.applyAlignment();
+    d.showSituation();
+    d.startPlay({ fielder: d.my, L: pk.L, by: 'bat', type: pk.type, make: pk.make, star: pk.star, kb: pk.kb, kind: pk.kind, sitT: SIT_T, randEV: true });
+    if (i === 0) this.note(`first ${Date.now() - M.t0}ms`);
+    this.renderHud();
+  }
+  // 打った瞬間の走者の判断(defense.js の contact が brain.js で決めた物)
+  runLog(d, pl) {
+    const L = (d.runners || []).map((r) => `${r.base}:${r.half ? 'half' : r.run ? 'go' + r.to : r.returning ? 'back' : r.frozen ? 'freeze' : 'stay'}`);
+    this.note(`run ${pl._vs.i} ${L.join(' ') || '-'}`);
   }
   onPlay(d, pl) {
     const M = this.m, c = M.cur, K = this.K;
     let p = 0.5, dpR = null;
     try { if (K && K.outProb) { p = K.outProb(d, pl); dpR = pl._carDpR != null ? pl._carDpR : null; } } catch (e) { console.warn('versus outProb', e); }
     const g = d.g || {};
-    const b = { p, dpR, r1: !!(g.bases && g.bases[0]), outs: g.outs || 0, type: pl.batted && pl.batted.type, plan: M.plan && M.plan[c.i] ? M.plan[c.i].p : null, band: M.plan && M.plan[c.i] ? M.plan[c.i].band : '' };
+    const b = { p, dpR, r1: !!(g.bases && g.bases[0]), r23: !!(g.bases && (g.bases[1] || g.bases[2])), outs: g.outs || 0, type: pl.batted && pl.batted.type, plan: M.plan && M.plan[c.i] ? M.plan[c.i].p : null, band: M.plan && M.plan[c.i] ? M.plan[c.i].band : '' };
     pl._vs = { i: c.i };
     M.balls[c.i] = b;
     this.note(`ball ${c.i} ${b.type} p=${p.toFixed(3)} ${b.band} ${pl.kb || ''}`);
     if (b.plan != null && Math.abs(b.plan - p) > 0.002) this.note(`plan-diff ${c.i} ${b.plan} ${p.toFixed(3)}`);
     if (M.bot) this.botBall(c.i, b);
   }
-  // ボット: 平均的な野手(普通の野手がアウトにする割合 p の 0.97 倍でアウト。失策 内野 3%・外野 1.5%・併殺は見込みどおり)
+  // ボット: 平均的な野手(普通の野手がアウトにする割合 p の 0.97 倍でアウト。失策 内野 3%・外野 1.5%・併殺は見込みどおり。外野は走者がいれば 15% で補殺)
   botBall(i, b) {
     const M = this.m, of = OFS.includes(M.pos), r = Math.random;
     let code;
     if (r() < Math.min(0.98, b.p * 0.97)) {
       if (r() < (of ? 0.015 : 0.03)) code = 'E';
-      else if (b.dpR != null && b.r1 && b.outs < 2 && r() < b.dpR) code = 'D';
+      else if (!of && b.dpR != null && b.r1 && b.outs < 2 && r() < b.dpR) code = 'D';
+      else if (of && (b.r1 || b.r23) && b.outs < 2 && r() < 0.15) code = 'D';
       else code = b.p < 0.45 && r() < 0.75 ? 'F' : 'O';
-    } else code = 'H';
+    } else code = of && b.r23 && r() < 0.12 ? 'D' : 'H';
     // 出すのは 3〜7 秒後。ファウルで見送った球(自分の結果が「見送り」)はボットも見送り(自分の結果が出るまで待つ。12 秒まで)
     const t0 = Date.now(), at = 3200 + r() * 3500;
     const put = () => {
@@ -756,22 +855,24 @@ class Versus {
   }
   ballDone(d, pl) {
     const M = this.m, i = pl._vs.i;
-    const caught = pl.fieldedBy === 'me' && !pl.missed, ek = pl.evalKind, outs = pl.outs || 0;
+    const caught = pl.fieldedBy === 'me' && !pl.missed, ek = pl.evalKind, outs = pl.outs || 0, of = OFS.includes(M.pos), lt = pl.lastThrow, mine = !pl.notMine;
+    // 12/1 夜 試合の形の記号(career.js の afterPlay と同じ見方): 失策 = 届く所まで来た球を捕れなかった・悪送球・落球。
+    //   捕って(拾って)アウトが 1 つ以上 = アウト(内野の 2 つは併殺、外野は自分の送球で刺したら補殺 D)。捕っていなくてほかの野手がアウト = 味方。ほかは安打
     let code;
-    if (pl.label === 'ファウル' && pl.fieldedBy !== 'me') code = 'N';
-    else if (ek === 'miss') code = 'E';
-    else if (caught && (outs > 0 || ['fine', 'nice', 'judge', 'ok'].includes(ek))) code = ek === 'fine' ? 'F' : outs >= 2 ? 'D' : 'O';
+    if (pl.label === 'ファウル' && !caught) code = 'N';
+    else if ((ek === 'miss' && mine && !caught && pl.label !== '悪送球' && (pl.myMin ?? 99) < d.D.reach * 0.9) || (pl.label === '悪送球' && lt && !lt.self) || (pl.dropped && mine)) code = 'E';
+    else if (caught && outs > 0) code = of ? (pl._vsA ? 'D' : ek === 'fine' ? 'F' : 'O') : outs >= 2 ? 'D' : ek === 'fine' ? 'F' : 'O';
     else if (!caught && outs > 0) code = 'T';
     else code = 'H';
     M.my[i] = code; M.myU[i] = toI(ballUZR(this.K, M.pos, M.balls[i], code));
     try { (M.rp || (M.rp = []))[i] = rpEnc(pl._vs); (M.bt || (M.bt = []))[i] = this.ballTrack(pl); } catch (e) { /* リプレイが無くても対戦は進む */ }
     M.doneAt[i] = Date.now(); M.i = i + 1; M.cur = null;
-    this.note(`done ${i} ${code} ${M.myU[i]} label=${pl.label} ek=${ek} outs=${outs} caught=${caught}`);
+    const g = d.g || {};
+    this.note(`done ${i} ${code} ${M.myU[i]} label=${pl.label} ek=${ek} outs=${outs} caught=${caught} A=${!!pl._vsA} after=${(g.bases || []).map((x) => (x ? 1 : 0)).join('')}/${g.outs}/${g.score ? g.score.them : ''}`);
     this.myShow(i, code, M.myU[i]);
     if (!M.bot) this.pushMine();
     this.renderHud();
-    if (d.knock) d.knock.n = M.i;
-    d.wait = 0.25;
+    d.wait = 0;   // 次の場面は 0.3 秒後(defense.js の update: 野手が戻るのを待たない)
   }
   mineBody(z) {
     const M = this.m;
@@ -851,6 +952,7 @@ class Versus {
     try { res.bp = o === 'x' ? null : earnVs(o, M.bot); } catch (e) { res.bp = null; }
     this.state = 'result'; this.lastRes = res;
     this.renderResult(res);
+    this.resultFx(res);
     try { window.dispatchEvent(new CustomEvent('bp:versus', { detail: res })); } catch (e) { /* */ }
     if (!M.bot) {
       await this.pushMine(z);
@@ -948,9 +1050,8 @@ class Versus {
     const mine = M.rp ? rpDec(M.rp[k]) : null, opp = !M.bot && M.opp.v ? rpDec(M.opp.v.split('/')[k]) : null, ball = M.bt ? M.bt[k] : null;
     const old = this.el.querySelector('.vsRp'); if (old) old.remove();
     const box = document.createElement('div'); box.className = 'vsRp';
-    const mc = CODE[(M.my[k] || 'N')] || CODE.N, oc = CODE[M.opp.r[k] || 'N'] || CODE.N;
-    box.innerHTML = `<div class="vsRpIn"><div class="vsRpH">${k + 1} 球目のプレー</div><canvas width="600" height="520"></canvas>
-      <div class="vsRpLeg"><span class="b">打球</span><span class="me">あなた: ${mc.t}</span><span class="op">${esc(M.opp.n)}: ${opp ? oc.t : M.bot ? 'ボットは記録なし' : '記録なし'}</span></div>
+    box.innerHTML = `<div class="vsRpIn"><div class="vsRpH">${k + 1} 球目のプレー${M.scenes && M.scenes[k] ? `<small>${esc(sceneText(M.scenes[k]))}</small>` : ''}</div><canvas width="600" height="520"></canvas>
+      <div class="vsRpLeg"><span class="b">打球</span><span class="me">あなた: ${codeT(M.my[k] || 'N', M.pos)}</span><span class="op">${esc(M.opp.n)}: ${opp ? codeT(M.opp.r[k] || 'N', M.pos) : M.bot ? 'ボットは記録なし' : '記録なし'}</span></div>
       <div class="vsRpNote">○ 捕った所 ・ 点線 投げた先</div>
       <div class="cRow2"><button class="cBtn" data-a="rpagain" data-k="${k}">もう一度</button><button class="cBtn vsGray" data-a="rpclose">閉じる</button></div></div>`;
     this.el.querySelector('.vsRes').append(box);
@@ -1011,23 +1112,45 @@ class Versus {
     if (this._last) { const l = $('vsLast'); if (l) { l.innerHTML = this._last.html; l.className = 'vl show'; } }
   }
   lastLine(html) { this._last = { html, t: Date.now() }; const l = $('vsLast'); if (l) { l.innerHTML = html; l.className = 'vl show'; } clearTimeout(this._lastT); this._lastT = setTimeout(() => { this._last = null; const x = $('vsLast'); if (x) x.className = 'vl'; }, 2600); }
-  myShow(k, c, u) { const C = CODE[c]; this.lastLine(`<b class="${C.c}">${C.t}</b> ${uTxt(u)}`); }
-  oppShow(k, c) { const M = this.m, C = CODE[c]; if (!C || !M) return; this.lastLine(`${esc(M.opp.n)}: <b class="${C.c}">${C.t}</b>`); }
+  myShow(k, c, u) { const C = CODE[c]; this.lastLine(`<b class="${C.c}">${codeT(c, this.m && this.m.pos)}</b> ${uTxt(u)}`); }
+  oppShow(k, c) { const M = this.m, C = CODE[c]; if (!C || !M) return; this.lastLine(`${esc(M.opp.n)}: <b class="${C.c}">${codeT(c, M.pos)}</b>`); }
   hudHide() { if (this.hud) this.hud.classList.add('hide'); this._last = null; }
 
   // ------------------------------------------------ 結果の画面
+  // 12/1 夜 持ち主「勝ちに出来たときは派手に祝う感じでお願いします」: 勝ちは 2.6 秒の演出(光の筋・花火・紙吹雪・大きな WIN・画面の揺れ・勝ち越し +1・観客の大歓声)。
+  //   押せばすぐ消える。負け・引き分けは見出しが静かに出るだけ(versus.css の .vsBig.fx)。無効試合は何もしない。
+  //   紙吹雪・光の色は versus.css の --vs-cf1〜5・--vs-ray(着せ替えで替えられるように。あとで課金の品にする)
+  resultFx(r) {
+    if (!r || r._fxShown) return;
+    r._fxShown = true;
+    if (r.o !== 'w') return;
+    const old = document.getElementById('vsFx'); if (old) old.remove();
+    const fx = document.createElement('div'); fx.id = 'vsFx'; fx.className = 'vsFx';
+    const rnd = Math.random, cf = [], sp = [];
+    for (let k = 0; k < 70; k++) cf.push(`<i class="vsCf" style="--x:${(rnd() * 100).toFixed(1)}vw;--w:${(6 + rnd() * 7).toFixed(1)}px;--c:var(--vs-cf${1 + (k % 5)});--t:${(1.6 + rnd() * 1.2).toFixed(2)}s;--d:${(rnd() * 0.5).toFixed(2)}s;--dx:${((rnd() - 0.5) * 30).toFixed(1)}vw;--rt:${Math.round((rnd() - 0.5) * 1440)}deg"></i>`);
+    for (const [cx, cy, dl] of [[50, 36, 0.05], [22, 24, 0.45], [78, 26, 0.75], [34, 60, 1.05], [68, 58, 1.3]]) for (let k = 0; k < 14; k++) sp.push(`<i class="vsSp" style="left:${cx}%;top:${cy}%;--a:${Math.round(k * 360 / 14 + rnd() * 10)}deg;--l:${Math.round(70 + rnd() * 60)}px;--c:var(--vs-cf${1 + ((k + Math.round(cx)) % 5)});--d:${dl}s"></i>`);
+    fx.innerHTML = `<div class="vsFxFl"></div><div class="vsFxRays"></div>${sp.join('')}${cf.join('')}<div class="vsFxWin">WIN<small>勝ち!</small></div>`;
+    document.body.append(fx);
+    const res = this.el && this.el.querySelector('.vsRes'); if (res) { res.classList.remove('vsShk'); void res.offsetWidth; res.classList.add('vsShk'); }
+    const w = this.el && this.el.querySelector('.vsWin'); if (w) { w.classList.add('vsUp'); w.insertAdjacentHTML('beforeend', '<i class="vsPlus">+1</i>'); }
+    try { const s = window.__app && window.__app.sound; if (s) { s.celebrate && s.celebrate(1, true); s.crowdEvent && s.crowdEvent('fine', 1); } } catch (e) { /* 音なし */ }
+    const end = () => { clearTimeout(this._fxT); fx.classList.add('out'); setTimeout(() => fx.remove(), 260); };
+    fx.addEventListener('pointerdown', (e) => { e.stopPropagation(); end(); }, { once: true });
+    clearTimeout(this._fxT); this._fxT = setTimeout(end, 2600);
+  }
   renderResult(r) {
     const M = this.m, P = vsParkOf(this.net.now());
     const big = { w: '勝ち!', l: '負け', d: '引き分け', x: '無効試合' }[r.o];
     const rows = [];
     for (let k = 0; k < BALLS; k++) {
       const a = r.myC[k], b = r.opC[k], A = CODE[a] || CODE.N, B = CODE[b] || CODE.N;
-      rows.push(`<tr><th>${k + 1}</th><td class="${A.c}">${A.t}<small>${uTxt((M && M.myU[k]) || 0)}</small></td><td class="${B.c}">${B.t}<small>${uTxt(M ? this.oppU(k) : 0)}</small></td><td class="rp">${M && M.rp && M.rp[k] ? `<button type="button" data-rp="${k}">プレーを見る</button>` : ''}</td></tr>`);
+      const sc = M && M.scenes ? M.scenes[k] : null, sl = sc ? `${BASE_S(sc.bases).replace('走者', '')} ${sc.outs}死` : '';
+      rows.push(`<tr><th>${k + 1}${sl ? `<small>${esc(sl)}</small>` : ''}</th><td class="${A.c}">${codeT(a || 'N', r.pos)}<small>${uTxt((M && M.myU[k]) || 0)}</small></td><td class="${B.c}">${codeT(b || 'N', r.pos)}<small>${uTxt(M ? this.oppU(k) : 0)}</small></td><td class="rp">${M && M.rp && M.rp[k] ? `<button type="button" data-rp="${k}">プレーを見る</button>` : ''}</td></tr>`);
     }
     const bp = r.bp ? `<div class="vsBp">+${r.bp.bp} BP${r.bp.bot ? '<small>ボット戦は半分</small>' : r.bp.soft ? '<small>今日 20 戦を超えた分は半分</small>' : ''}${r.bp.mul > 1 ? `<small>イベント ×${r.bp.mul}</small>` : ''}</div>` : '';
     const rk = r.o === 'x' ? '相手の通信が切れたので無効試合です(勝ち負け・BP なし)' : r.bot ? 'ボット戦はランキングに数えません' : r.agreed == null ? '結果を相手と確かめています…' : r.agreed ? (r.rank === 'ok' ? 'ランキングに入れました' : 'ランキングは準備中です(戦績には入りました)') : '相手と結果がそろわなかったので、ランキングには数えません';
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet vsRes">
-      <div class="vsBig ${r.o}">${big}</div>
+      <div class="vsBig ${r.o}${r._fxShown ? '' : ' fx'}">${big}</div>
       <div class="vsScore"><span>${uTxt(r.T.a)}</span><i>UZR</i><span>${uTxt(r.T.b)}</span></div>
       <div class="vsWho"><b>あなた</b><span>${esc(POS_L[r.pos] || '')}${r.oppQuit ? ' ・ 相手が切断' : ''}</span><b>${esc(r.opp)}</b></div>
       <table class="vsTbl"><tbody>${rows.join('')}</tbody></table>
@@ -1064,7 +1187,7 @@ if (!params.has('novs')) {
   V = new Versus();
   window.__vs = {
     get v() { return V; }, get state() { return V.state; }, get m() { return V.m; }, get rec() { return V.rec; }, get log() { return V.log; }, get last() { return V.lastRes; }, get net() { return V.net.stats; },
-    open: () => V.open(), go: () => V.go(), search: () => V.search(), setWant: (p) => { V.rec.want = p; LS.set(KEY, V.rec); }, vsParkOf, pickPos, ballSeed, scenesOf, rpEnc, rpDec, BALLS, BANDS, ballOrder, candSeed, myCos,
+    open: () => V.open(), go: () => V.go(), search: () => V.search(), setWant: (p) => { V.rec.want = p; LS.set(KEY, V.rec); }, vsParkOf, vsPool, pickPos, ballSeed, scenesOf, rpEnc, rpDec, BALLS, BANDS, candSeed, sceneText, myCos,
   };
 }
 export default V;

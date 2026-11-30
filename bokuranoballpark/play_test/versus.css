@@ -135,3 +135,44 @@ body.photo #vsHud,body.replayOn #vsHud{display:none}
 #vsIntro .vsCard .vsUni,.vsRankT td.pl .vsNm .vsUni{display:inline-block;flex:none;width:12px;height:14px;margin:0;padding:0;border-radius:3px 3px 2px 2px;border:1.5px solid #fff;box-shadow:none;
   background:linear-gradient(90deg,var(--uni) 0 40%,var(--uni2,var(--uni)) 40% 60%,var(--uni) 60%)!important}
 .vsRankT td.pl .vsNm .vsUni{width:9px;height:11px;border-width:1px}
+/* 12/1 夜 試合の場面(走者・アウト)を結果の表とリプレイの見出しに */
+.vsTbl th small{display:block;margin-top:1px;font-size:10px;font-style:normal;font-weight:800;color:#cfe0ff;white-space:nowrap;letter-spacing:-.02em}
+.vsTbl th{width:auto;min-width:2.2em}
+.vsRpH small{display:block;margin-top:2px;font-size:12px;color:#cfe0ff}
+/* 12/1 夜 勝った時の演出(js/versus.js の resultFx。持ち主「勝ちに出来たときは派手に祝う感じで」)。gear.css の 11/30 深夜のガチャの演出を写して対戦用に。2.6 秒・押せば消える。
+   紙吹雪・花火・光の筋の色は下の変数(着せ替えで :root か #vsFx に上書きすれば替わる。あとで課金の品にする) */
+:root{--vs-cf1:#ffd23a;--vs-cf2:#ff4d6d;--vs-cf3:#3fa9ff;--vs-cf4:#3ddc84;--vs-cf5:#ffffff;--vs-ray:rgba(255,226,120,.9);--vs-glow:rgba(255,200,60,.55)}
+.vsFx{position:fixed;inset:0;z-index:40;overflow:hidden;pointer-events:auto;cursor:pointer;transition:opacity .25s}
+.vsFx.out{opacity:0;pointer-events:none}
+.vsFxFl{position:absolute;inset:0;background:radial-gradient(circle at 50% 36%,#fff 0%,var(--vs-glow) 40%,transparent 75%);opacity:0;animation:vsFxFl .8s ease-out forwards}
+.vsFxRays{position:absolute;left:50%;top:36%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;opacity:0;
+  background:repeating-conic-gradient(from 0deg,var(--vs-ray) 0deg 4deg,transparent 4deg 15deg);
+  -webkit-mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 16%,transparent 42%);mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.55) 16%,transparent 42%);
+  animation:vsFxRayIn .5s ease-out forwards,vsFxSpin 10s linear infinite}
+.vsCf{position:absolute;top:-4vh;left:var(--x);width:var(--w);height:calc(var(--w) * 1.6);background:var(--c);border-radius:2px;opacity:0;animation:vsCfA var(--t) var(--d) linear forwards}
+.vsSp{position:absolute;width:4px;height:44px;margin:-22px 0 0 -2px;border-radius:4px;background:linear-gradient(var(--c),rgba(255,255,255,0));box-shadow:0 0 10px var(--c);opacity:0;
+  animation:vsSpA .9s var(--d) cubic-bezier(.1,.7,.3,1) forwards}
+.vsFxWin{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%) scale(.3);opacity:0;text-align:center;white-space:nowrap;
+  font:900 italic clamp(72px,24vw,150px)/1 var(--v5-head,sans-serif);color:#ffe14a;-webkit-text-stroke:9px #3a1e00;paint-order:stroke fill;
+  text-shadow:0 6px 0 #8a5a00,0 0 30px var(--vs-glow),0 0 60px var(--vs-glow);animation:vsWinA 2.6s cubic-bezier(.2,1.5,.4,1) forwards}
+.vsFxWin small{display:block;margin-top:4px;font-size:clamp(22px,7vw,34px);color:#fff;-webkit-text-stroke:6px #061a46;text-shadow:none}
+.vsRes.vsShk{animation:vsShk .09s 6 linear}
+.vsWin.vsUp{position:relative;animation:vsUpA .6s .5s cubic-bezier(.2,1.6,.4,1) both}
+.vsPlus{position:absolute;right:-6px;top:-4px;font-style:normal;font-size:16px;font-weight:900;color:#9cff7a;text-shadow:0 1px 3px rgba(0,0,0,.9);opacity:0;animation:vsPlusA 1.4s .5s ease-out forwards;pointer-events:none}
+/* 見出しの出方: 勝ちは弾む、負け・引き分けは静かに(控えめ) */
+.vsBig.fx{animation:vsBigQ .45s ease-out both}
+.vsBig.w.fx{animation:vsBigW .7s .15s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes vsFxFl{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+@keyframes vsFxRayIn{to{opacity:.7}}
+@keyframes vsFxSpin{to{transform:rotate(360deg)}}
+@keyframes vsCfA{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:1;transform:translate(var(--dx),112vh) rotate(var(--rt))}}
+@keyframes vsSpA{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scaleY(.4)}70%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--l) * -1)) scaleY(1.3)}}
+@keyframes vsWinA{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}22%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15)}}
+@keyframes vsShk{0%{transform:translate(0,0)}25%{transform:translate(7px,-5px)}50%{transform:translate(-6px,5px)}75%{transform:translate(5px,4px)}100%{transform:translate(0,0)}}
+@keyframes vsUpA{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes vsPlusA{0%{opacity:0;transform:translateY(6px)}20%{opacity:1}100%{opacity:0;transform:translateY(-26px)}}
+@keyframes vsBigQ{0%{opacity:0;transform:translateY(-8px)}100%{opacity:1;transform:none}}
+@keyframes vsBigW{0%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.vsFxRays,.vsRes.vsShk{animation:none}.vsCf,.vsSp{display:none}}
+/* 12/1 夜 対戦の画面の「明日は ○○」(今日の球場の札の中・小さく) */
+.vsPark em.vsTmr{font-style:normal;font-size:11.5px;font-weight:800;color:#cfe0ff;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
