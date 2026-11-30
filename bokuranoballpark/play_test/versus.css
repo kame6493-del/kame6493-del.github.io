@@ -1,0 +1,77 @@
+/* 11/30 夜 オンライン対戦(js/versus.js)。画面の板・ボタンはキャリア(career.css)の物を使い、ここは対戦だけの部品 */
+#title .mode .ic-vs{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='17' fill='none' stroke='%23fff' stroke-width='3'/%3E%3Ctext x='20' y='26.5' text-anchor='middle' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='17' font-style='italic' fill='%23fff'%3EVS%3C/text%3E%3C/svg%3E")}
+.vsSheet{gap:10px}
+.carSheet.vsSheet{display:flex;flex-direction:column;max-width:480px}   /* 広い画面でも 1 列(career.css の 2 列の決まりを使わない) */
+.carSheet.vsSheet>*{align-self:stretch}
+.carSheet.vsSheet>.vsBp{align-self:center}
+.vsPark{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.vsPark img{width:112px;height:63px;object-fit:cover;border-radius:10px;border:2px solid #fff;flex:none}
+.vsPark div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.vsPark small{font-size:12px;font-weight:800;color:#cfe0ff}
+.vsPark b{font-size:clamp(17px,5vw,21px);font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vsPark span{align-self:flex-start;margin-top:3px;padding:1px 10px;border-radius:999px;background:var(--c-gold,#f6c437);color:#3a1e00;font-size:12.5px;font-weight:900}
+.vsRule{text-align:center;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.vsLab{text-align:center;font-size:14px;font-weight:900;color:var(--c-gold,#f6c437);margin-bottom:8px}
+.vsPos button{width:44px;height:44px;font-size:18px}
+.vsPos button.any{width:auto;min-width:92px;border-radius:999px;padding:0 12px;font-size:15px}
+.vsMsg{text-align:center;font-size:14px;font-weight:800;color:#c8ffb0}
+.vsRec{display:flex;align-items:baseline;justify-content:center;gap:4px;flex-wrap:wrap;font-size:15px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.vsRec b{font-size:22px;font-weight:900;margin-left:4px}
+.vsWin{margin-left:10px;padding:2px 10px;border-radius:999px;background:rgba(0,0,0,.35);font-size:14px}
+.vsWin.pos{color:#9cff7a}.vsWin.neg{color:#ff9d9d}
+.cBtn.vsGray{background:linear-gradient(180deg,#6d7a90,#3a4556)}
+.vsWarn{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:rgba(120,0,0,.55);border:2px solid #ffb0b0;font-size:13px;font-weight:800;color:#fff;text-align:center}
+.vsWarn button{min-height:36px;padding:0 14px;border-radius:999px;border:2px solid #fff;background:#0b3a9c;color:#fff;font-family:inherit;font-weight:900;cursor:pointer}
+.vsNote{text-align:center;font-size:12.5px;font-weight:700;line-height:1.5;color:#e6f0ff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+/* 探している間 */
+.vsSearch{min-height:70vh;justify-content:center}
+.vsFind{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 14px;text-align:center}
+.vsFind b{font-size:clamp(18px,5.4vw,22px);font-weight:900}
+.vsFind small{font-size:15px;font-weight:800;color:var(--c-gold,#f6c437)}
+.vsFind span{font-size:13px;font-weight:700;color:#cfe0ff}
+.vsSpin{width:54px;height:54px;border-radius:50%;border:5px solid rgba(255,255,255,.25);border-top-color:#fff;animation:vsSpin .9s linear infinite}
+@keyframes vsSpin{to{transform:rotate(360deg)}}
+/* 対戦中の札(右上・小さく) */
+#vsHud{position:fixed;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 54px);z-index:12;pointer-events:none;
+  display:flex;flex-direction:column;gap:3px;padding:6px 8px 7px;border-radius:12px;background:rgba(6,20,58,.72);border:1.5px solid rgba(255,255,255,.55);
+  font:800 12px/1.2 var(--v5-head,"Hiragino Sans","Yu Gothic UI",sans-serif);color:#fff;min-width:0;max-width:min(260px,62vw)}
+#vsHud.hide{display:none}
+#vsHud .vb{font-size:11px;color:#ffd23a;display:flex;gap:6px;align-items:baseline}
+#vsHud .vb small{color:#cfe0ff;font-size:10.5px}
+#vsHud .vr{display:flex;align-items:center;gap:5px}
+#vsHud .vr .nm{width:4.6em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px}
+#vsHud .vr.me .nm{color:#ffd23a}
+#vsHud .ch{display:flex;gap:2px}
+#vsHud .ch i{width:17px;height:17px;border-radius:5px;background:rgba(255,255,255,.14);font-style:normal;font-size:11px;line-height:17px;text-align:center;font-weight:900}
+#vsHud .ch i.o{background:#2fae3a}#vsHud .ch i.f{background:linear-gradient(180deg,#fff1a0,#f6c437);color:#3a1e00}
+#vsHud .ch i.e{background:#d83a2a}#vsHud .ch i.h{background:#6b7486}#vsHud .ch i.n{background:rgba(255,255,255,.22);color:#cfe0ff}
+#vsHud .ch i.cur{box-shadow:0 0 0 1.5px #ffd23a inset}
+#vsHud .u{min-width:3.6em;text-align:right;font-size:11.5px}
+#vsHud .pos{color:#9cff7a}#vsHud .neg{color:#ff9d9d}
+#vsHud .vl{max-height:0;overflow:hidden;opacity:0;transition:opacity .2s;font-size:12px;white-space:nowrap}
+#vsHud .vl.show{max-height:20px;opacity:1}
+#vsHud .vl b.o{color:#7ef05a}#vsHud .vl b.f{color:#ffd23a}#vsHud .vl b.e{color:#ff8a8a}#vsHud .vl b.h,#vsHud .vl b.n{color:#cfd6e2}
+body.photo #vsHud,body.replayOn #vsHud{display:none}
+#vsIntro{position:fixed;left:50%;top:40%;z-index:14;transform:translate(-50%,-50%) scale(.7);opacity:0;pointer-events:none;text-align:center;transition:opacity .2s,transform .25s cubic-bezier(.2,1.5,.4,1)}
+#vsIntro.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#vsIntro b{display:block;font:900 italic clamp(30px,8vw,50px)/1.1 var(--v5-head,sans-serif);color:#fff;-webkit-text-stroke:6px #061a46;paint-order:stroke fill;white-space:nowrap}
+#vsIntro span{display:inline-block;margin-top:6px;padding:3px 14px;border-radius:999px;background:#f6c437;color:#3a1e00;font:900 17px/1.3 var(--v5-head,sans-serif)}
+/* 結果 */
+.vsRes{padding-top:8px}
+.vsBig{text-align:center;font:900 italic clamp(44px,14vw,68px)/1.05 var(--v5-head,sans-serif);color:#fff;-webkit-text-stroke:8px #061a46;paint-order:stroke fill;text-shadow:0 5px 0 #0b2f86}
+.vsBig.w{color:#ffe14a;text-shadow:0 5px 0 #8a5a00,0 0 22px rgba(255,210,60,.8)}
+.vsBig.l{color:#cfe0ff}
+.vsScore{display:flex;align-items:center;justify-content:center;gap:14px;font:900 clamp(26px,8vw,36px)/1 var(--v5-head,sans-serif);color:#fff;text-shadow:0 2px 4px rgba(0,0,0,.8)}
+.vsScore i{font-style:normal;font-size:13px;padding:2px 8px;border-radius:999px;background:var(--c-gold,#f6c437);color:#3a1e00}
+.vsWho{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;font-size:14px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.vsWho b:first-child{text-align:right;color:#ffd23a}.vsWho b:last-child{text-align:left}
+.vsWho span{font-size:12px;font-weight:700;color:#cfe0ff;text-align:center}
+.vsTbl{width:100%;border-collapse:separate;border-spacing:0;background:linear-gradient(180deg,#123f9e,#0a2b72);border:3px solid #fff;border-radius:14px;overflow:hidden;color:#fff}
+.vsTbl th,.vsTbl td{padding:6px 8px;font-size:16px;font-weight:900;text-align:center;border-bottom:1px solid rgba(255,255,255,.28)}
+.vsTbl tr:last-child th,.vsTbl tr:last-child td{border-bottom:0}
+.vsTbl th{width:2.2em;color:#ffd23a;font-style:italic}
+.vsTbl td small{display:block;font-size:11px;font-weight:700;color:#cfe0ff}
+.vsTbl td.o{color:#9cff7a}.vsTbl td.f{color:#ffd23a}.vsTbl td.e{color:#ff9d9d}.vsTbl td.h,.vsTbl td.n{color:#dfe6f2}
+.vsBp{align-self:center;display:flex;flex-direction:column;align-items:center;padding:6px 18px;border-radius:999px;background:linear-gradient(180deg,#fff3a8,#f6c437);color:#3a1e00;font-size:20px;font-weight:900;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.vsBp small{font-size:11px;font-weight:800}
+.vsRankT th:nth-child(1){width:15%}.vsRankT th:nth-child(3){width:22%}.vsRankT th:nth-child(4){width:22%}
