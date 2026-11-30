@@ -244,14 +244,14 @@ export function login() {
 }
 export function open(opt = {}) {
   root(); onClose = opt.onClose || null; view = 'main';
-  try { Ev.refresh().then((ok) => { if (ok && isOpen()) render(); }); } catch (e) { /* */ }
+  try { Ev.refresh().then((ok) => { if (ok && isOpen() && !gx) render(); });   /* 11/30 深夜 演出の途中は描き直さない */ } catch (e) { /* */ }
   const lg = login(); toast = lg.join('\n');
   const got = settleOwed();
   el.classList.remove('hide'); render();
   if (got.length) showResults(got, '前の購入の分を引きました');
   try { window.__app && window.__app.setOverlay && window.__app.setOverlay(true); } catch (e) { /* */ }
 }
-export function close() { if (!el) return; el.classList.add('hide'); el.innerHTML = ''; const f = onClose; onClose = null; if (f) try { f(); } catch (e) { /* */ } }
+export function close() { if (!el) return; gxClear(); el.classList.add('hide'); el.innerHTML = ''; const f = onClose; onClose = null; if (f) try { f(); } catch (e) { /* */ } }
 export const isOpen = () => !!el && !el.classList.contains('hide');
 function slotsHtml(S) {
   const B = bonus(S);
@@ -341,25 +341,161 @@ function slotPick(slot, S) {
     <button class="gcPickB${S.eq[slot] ? '' : ' on'}" data-eq="${slot}:">${'<i class="gcIc empty"><i class="gcArt"></i></i>'}<span><b>付けない</b><small>±0</small></span></button></div>
     ${L.length ? '' : '<p class="gcNote">まだ持っていません。</p>'}</div>`;
 }
-// 演出(11/30 夜 持ち主「ドパドパになる感じ」): 照明が落ちる → 打球が夜空に上がる(高いレア度ほど高く・色が変わる) → グラブで捕る光 → 札が並ぶ。
-//   SSR は金・球場は虹で、球場の時は 球場の絵が大きく出る。押すと飛ばせる。
+// 11/30 深夜 演出の作り直し(持ち主「もっとガチャっぽく」「ドパれる感じで」)。中身と確率は pull で決まった後で、ここは見せ方だけ。
+//   ため: 画面が暗くなり、光が真ん中に集まる(押すとすぐ次へ)。
+//   色の予告: 白 N・青 R・紫 SR・金 SSR・虹 球場 = 出た物のうち一番高いレア度の色。時々 低い色から本当の色へ上がる(昇格)。本当の色より上は出さない。
+//   はじける: 光の筋・放射の光・揺れ・紙吹雪(高いレア度ほど多く)。SR 以上は「○○確定」の札(出た物の一番高いレア度と同じ)。
+//   札: 裏向きで一気に並ぶ(SR 以上は めくる前から縁が光る)。1 枚ずつ押す / 全部めくる。SSR は金色にはじける・球場は虹の場面(球場の絵を大きく)。
+//   最後に NEW・Lv UP の印と「SSR ×1・SR ×2」の数え。「飛ばす」で すぐ一覧へ。
+//   差し替えられる絵: gear.css の --gx-stage-art(後ろの絵)・--gx-back(札の裏)。置き場所は img/gear/gx_*.webp(gear.css の 11/30 深夜 の節)。
+const GX_ORD = ['N', 'R', 'SR', 'SSR', 'ST'];
+const GX_PROMO = { N: 0, R: 0.15, SR: 0.25, SSR: 0.35, ST: 0.55 };   // 昇格の演出が起きる割合(見せ方だけ。結果は変わらない)
+const GX_BAN = { SR: 'SR 確定!', SSR: 'SSR 確定!!', ST: '球場 確定!!!' };
+let gx = null;
+const gxTierOf = (r) => (r.st ? 'ST' : r.rar);
+const gxSound = (f) => { try { const s = window.__app && window.__app.sound; if (s) f(s); } catch (e) { /* 音なし */ } };
+const gxBox = () => el && el.querySelector('.gcRes');
+function gxLater(ms, f) { if (!gx) return; const g = gx; g.tm.push(setTimeout(() => { if (gx === g) f(); }, ms)); }
+function gxClear() { if (gx) for (const t of gx.tm) clearTimeout(t); gx = null; }
+const gxBits = (n, cls, f) => { let h = ''; for (let i = 0; i < n; i++) h += `<i class="${cls}" style="${f(i)}"></i>`; return h; };
+const GX_CF = { SR: ['#b45cff', '#e7c8ff', '#ffffff', '#7a3cff'], SSR: ['#ffd23a', '#fff3b0', '#ffae00', '#ffffff', '#ff8a1a'], ST: ['#ff4d6d', '#ffb21a', '#3ddc84', '#3fa9ff', '#b45cff', '#ffffff'] };
+function gxConfetti(n, t) {
+  const C = GX_CF[t] || GX_CF.SR, R = Math.random;
+  return gxBits(n, 'gxCf', (i) => `--x:${(R() * 100).toFixed(1)}vw;--c:${C[i % C.length]};--d:${(R() * 0.6).toFixed(2)}s;--t:${(1.6 + R() * 1.4).toFixed(2)}s;--rt:${Math.round(360 + R() * 720)}deg;--dx:${Math.round(R() * 80 - 40)}px;--w:${(6 + R() * 6).toFixed(0)}px`);
+}
+function gxSparks(n, t) {
+  const C = GX_CF[t] || GX_CF.SR, R = Math.random;
+  return gxBits(n, 'gxSp', (i) => `--a:${(i * 360 / n + R() * 8).toFixed(1)}deg;--c:${C[i % C.length]};--d:${(R() * 0.12).toFixed(2)}s;--l:${Math.round(40 + R() * 50)}vmax`);
+}
+function gxSumHtml(res) {
+  const n = {}; for (const r of res) { const t = gxTierOf(r); n[t] = (n[t] || 0) + 1; }
+  const nm = { ST: '球場', SSR: 'SSR', SR: 'SR', R: 'R', N: 'N' };
+  const nw = res.filter((r) => !r.st && r.kind === 'new').length, lv = res.filter((r) => r.kind === 'lvup').length;
+  return ['ST', 'SSR', 'SR', 'R', 'N'].filter((t) => n[t]).map((t) => `<span class="s${t}">${nm[t]} ×${n[t]}</span>`).join('') + (nw ? `<span class="sNew">NEW ×${nw}</span>` : '') + (lv ? `<span class="sLv">Lv UP ×${lv}</span>` : '');
+}
 function showResults(res, head) {
-  const box = el.querySelector('.gcRes'); if (!box) return;
-  const ord = ['ST', ...RAR_KEYS];
-  const top = ord[res.reduce((b, r) => Math.min(b, ord.indexOf(r.rar)), 9)] || 'N';
-  const st = res.find((r) => r.st);
-  box.className = `gcRes play t${top}${res.length > 1 ? ' many' : ''}`;
+  const box = gxBox(); if (!box || !res || !res.length) return;
+  gxClear();
+  const top = res.reduce((b, r) => (GX_ORD.indexOf(gxTierOf(r)) > GX_ORD.indexOf(b) ? gxTierOf(r) : b), 'N'), ti = GX_ORD.indexOf(top);
+  let start = ti;
+  const fp = /[?&]gxpromo=1/.test(location.search);   // 試験用: 昇格を必ず見せる(白から本当の色まで)
+  if (ti > 0 && (fp || Math.random() < GX_PROMO[top])) start = fp ? 0 : Math.max(0, ti - 1 - (Math.random() < 0.4 ? 1 : 0));   // 昇格: 低い色から本当の色へ(上へだけ)
+  const steps = GX_ORD.slice(start, ti + 1), many = res.length > 1;
+  gx = { res, top, tm: [], phase: 'charge', open: res.map(() => false), q: null, scene: false };
   const card = (r, i) => {
-    const d = (res.length > 1 ? 2.2 + i * 0.16 : 2.0).toFixed(2);
-    if (r.st) return `<div class="gcCard rST" style="--d:${d}s">${stIcon(r.st)}<b>${esc(stName(r.st))}</b><small><i class="nw">球場が開きました</i></small></div>`;
-    return `<div class="gcCard r${r.rar}" style="--d:${d}s">${iconHtml(r.id, r.lv)}<b>${esc(BY_ID[r.id].name)}</b><small>${r.kind === 'new' ? '<i class="nw">NEW</i>' : r.kind === 'lvup' ? `Lv${r.lv} に` : `天井 +${r.pt}`}${r.eq ? ' ・ 付けた' : ''}</small></div>`;
+    const t = gxTierOf(r);
+    const face = r.st ? `${stIcon(r.st)}<b>${esc(stName(r.st))}</b><small class="gxTag nw">球場が開いた</small>`
+      : `${iconHtml(r.id, r.lv)}<b>${esc(BY_ID[r.id].name)}</b><small class="gxTag${r.kind === 'new' ? ' nw' : r.kind === 'lvup' ? ' lv' : ''}">${r.kind === 'new' ? 'NEW' : r.kind === 'lvup' ? `Lv${r.lv} に UP` : `天井 +${r.pt}`}</small>${r.eq ? '<small class="gxEq">付けた</small>' : ''}`;
+    return `<button class="gxCard b${t}" data-gx="${i}" style="--i:${i}"><i class="gxAura"></i><span class="gxIn"><i class="gxBack"><i class="gxEmb">BP</i></i><span class="gxFace r${t}">${face}</span></span><i class="gxPop"></i></button>`;
   };
-  box.innerHTML = `<div class="gcStage"><i class="gcSky"></i><i class="gcLights"></i><i class="gcBall"></i><i class="gcMitt"></i><i class="gcBurst"></i>${st ? `<i class="gcStBig" style="background-image:url('img/stadium_thumbs/${st.st}.jpg')"></i>` : ''}</div>
-    <div class="gcResIn"><h2>${esc(head || (st ? '球場が当たりました' : res.length > 1 ? `${res.length} 回の結果` : '結果'))}</h2>
-    <div class="gcCards n${res.length}">${res.map(card).join('')}</div>
-    <button class="gcOk" data-act="resok">OK</button><button class="gcSkip" data-act="skip">飛ばす</button></div>`;
-  const sound = window.__app && window.__app.sound;
-  try { if (sound && sound.crowdEvent) { setTimeout(() => sound.crowdEvent(top === 'N' || top === 'R' ? 'nice' : 'fine', top === 'ST' || top === 'SSR' ? 1 : top === 'SR' ? 0.7 : 0.4), 1500); } } catch (e) { /* 音なし */ }
+  const dots = gxBits(22, 'gxDot', (i) => `--a:${(i * 360 / 22 + Math.random() * 10).toFixed(0)}deg;--r:${(34 + Math.random() * 26).toFixed(0)}vmax;--d:${(Math.random() * 0.8).toFixed(2)}s`);
+  box.className = `gcRes gx g${steps[0]}${many ? ' many' : ''}`;
+  box.innerHTML = `<div class="gxStage"><i class="gxDark"></i><i class="gxRays"></i><i class="gxGlow"></i>${dots}<i class="gxOrb"></i><i class="gxRing"></i><i class="gxFlash"></i><div class="gxFx"></div>${GX_BAN[top] ? `<b class="gxBan">${GX_BAN[top]}</b>` : ''}</div>
+    <div class="gxBoard"><h2>${esc(head || (many ? `${res.length} 回の結果` : '結果'))}</h2>
+      <div class="gxCards n${res.length}">${res.map(card).join('')}</div>
+      <div class="gxSum"></div>
+      <div class="gxBtns">${many ? '<button class="gxAll" data-act="flipall">全部めくる</button>' : ''}<button class="gxOk" data-act="resok">OK</button></div>
+      <p class="gxHint">${many ? '札を押すと めくれます' : ''}</p></div>
+    <div class="gxScene hide"></div>
+    <button class="gcSkip" data-act="skip">飛ばす</button>`;
+  gxSound((s) => s.crowdEvent && s.crowdEvent('prepitch'));   // 客席が静まる
+  const base = 850, step = 430;
+  steps.slice(1).forEach((t, k) => gxLater(base + k * step, () => gxTier(t, true)));
+  gxLater(base + (steps.length - 1) * step + 300, gxBurst);
+}
+function gxTier(t, up) {
+  const box = gxBox(); if (!box) return;
+  box.className = box.className.replace(/\bg(N|R|SR|SSR|ST)\b/, 'g' + t);
+  if (up) { box.classList.remove('up'); void box.offsetWidth; box.classList.add('up'); gxSound((s) => s.sfx && s.sfx('mitt', { gain: 0.9 })); }
+}
+function gxBurst() {
+  const box = gxBox(); if (!box || !gx || gx.phase !== 'charge') return;
+  for (const t of gx.tm) clearTimeout(t); gx.tm = [];
+  gx.phase = 'deal'; gxTier(gx.top, false);
+  const t = gx.top, ti = GX_ORD.indexOf(t);
+  box.classList.remove('up'); box.classList.add('burst'); if (ti >= 3) box.classList.add('shk');
+  const fx = box.querySelector('.gxFx');
+  if (fx) fx.innerHTML = ti >= 2 ? gxConfetti([0, 0, 24, 48, 72][ti], t) + gxSparks([0, 0, 12, 22, 30][ti], t) : '';
+  gxSound((s) => {
+    if (s.sfx) s.sfx(ti >= 2 ? 'bat_barrel' : 'bat_solid', { gain: 0.9 });
+    if (t === 'ST' && s.celebrate) s.celebrate(1, true);
+    else if (s.crowdEvent) s.crowdEvent(ti >= 3 ? 'fine' : ti === 2 ? 'out' : 'contact', ti >= 3 ? 1 : 0.7);
+  });
+  gxLater(ti >= 2 ? 900 : 380, gxDeal);
+}
+function gxDeal() {
+  const box = gxBox(); if (!box || !gx || gx.phase === 'pick') return;
+  for (const t of gx.tm) clearTimeout(t); gx.tm = [];
+  box.classList.add('deal'); gx.phase = 'pick';
+  if (gx.res.length === 1) gxLater(650, () => gxFlip(0));
+}
+function gxFlip(i) {
+  const box = gxBox(); if (!box || !gx || gx.open[i] || gx.scene) return false;
+  const c = box.querySelector(`.gxCard[data-gx="${i}"]`); if (!c) return false;
+  gx.open[i] = true; c.classList.add('open');
+  const r = gx.res[i], t = gxTierOf(r);
+  if (t === 'SSR' || t === 'ST') { box.classList.remove('shk2'); void box.offsetWidth; box.classList.add('shk2'); }
+  gxSound((s) => { if (!s.sfx) return; if (t === 'SSR') { s.sfx('bat_barrel', { gain: 0.9 }); if (s.crowdEvent) s.crowdEvent('fine', 0.7); } else s.sfx(t === 'SR' ? 'mitt' : 'glove', { gain: t === 'SR' ? 0.9 : 0.5 }); });
+  if (t === 'ST') gxLater(500, () => gxScene(r));
+  gxDone();
+  return true;
+}
+function gxScene(r) {
+  const box = gxBox(); if (!box || !gx) return;
+  const sc = box.querySelector('.gxScene'); if (!sc) return;
+  gx.scene = true;
+  sc.innerHTML = `<i class="gxSRays"></i><div class="gxSFx">${gxConfetti(70, 'ST')}${gxSparks(30, 'ST')}</div>
+    <h3>球場が当たった!</h3><div class="gxSFrame"><i class="gxSImg" style="background-image:url('img/stadium_thumbs/${esc(r.st)}.jpg')"></i></div>
+    <b class="gxSName">${esc(stName(r.st))}</b><small>この球場で遊べるようになりました ・ 押して次へ</small>`;
+  sc.classList.remove('hide');
+  gxSound((s) => s.celebrate && s.celebrate(1, true));
+  gxLater(4200, gxSceneEnd);
+}
+function gxSceneEnd() {
+  const box = gxBox(); if (!box || !gx || !gx.scene) return;
+  const sc = box.querySelector('.gxScene'); if (sc) { sc.classList.add('hide'); sc.innerHTML = ''; }
+  gx.scene = false;
+  if (gx.q) gxLater(200, gxNext);
+}
+function gxNext() {
+  if (!gx || !gx.q || gx.scene) return;
+  const i = gx.q.shift(); if (i == null) { gx.q = null; return; }
+  gxFlip(i);
+  const t = gxTierOf(gx.res[i]);
+  if (t !== 'ST') gxLater(t === 'SSR' ? 650 : t === 'SR' ? 260 : 140, gxNext);
+}
+function gxFlipAll() {
+  if (!gx || gx.phase !== 'pick' || gx.q) return;
+  gx.q = gx.open.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
+  gxNext();
+}
+function gxDone() {
+  const box = gxBox(); if (!box || !gx || gx.open.some((o) => !o)) return;
+  const s = box.querySelector('.gxSum'); if (s && !s.innerHTML) s.innerHTML = gxSumHtml(gx.res);
+  box.classList.add('done');
+}
+function gxSkip() {
+  const box = gxBox(); if (!box) return;
+  if (!gx) { box.classList.add('skip'); return; }
+  for (const t of gx.tm) clearTimeout(t); gx.tm = []; gx.q = null;
+  gx.phase = 'pick'; gx.scene = false; gxTier(gx.top, false);
+  box.classList.remove('up', 'shk', 'shk2'); box.classList.add('burst', 'deal', 'skip');
+  const sc = box.querySelector('.gxScene'); if (sc) { sc.classList.add('hide'); sc.innerHTML = ''; }
+  const fx = box.querySelector('.gxFx'); if (fx) fx.innerHTML = '';
+  box.querySelectorAll('.gxCard').forEach((c) => c.classList.add('open'));
+  gx.open = gx.open.map(() => true); gxDone();
+}
+// 札・場面・ための間を押した時(ボタンの data-act 以外)。true = ここで使った
+function gxTap(e) {
+  if (!gx) return false;
+  const box = gxBox(); if (!box || !box.contains(e.target)) return false;
+  if (gx.scene) { gxSceneEnd(); return true; }
+  if (e.target.closest('[data-act]')) return false;
+  if (gx.phase === 'charge') { gxBurst(); return true; }
+  if (gx.phase === 'deal') { gxDeal(); return true; }
+  const c = e.target.closest('.gxCard');
+  if (c && gx.phase === 'pick') { gxFlip(+c.dataset.gx); return true; }
+  return false;
 }
 function doPull(kind) {
   if (busy) return;
@@ -367,6 +503,7 @@ function doPull(kind) {
   render(); if (r && r.length) showResults(r);
 }
 function onClick(e) {
+  if (gxTap(e)) return;   // 11/30 深夜 演出の中(ため・札・球場の場面)
   const b = e.target.closest('button'); if (!b) return;
   const a = b.dataset.act || '';
   if (a === 'close') return close();
@@ -375,8 +512,9 @@ function onClick(e) {
   if (a === 'pity') { view = 'pity'; return render(); }
   if (a === 'stx') { view = 'stx'; return render(); }
   if (a.startsWith('evshop:')) { view = a; return render(); }
-  if (a === 'skip') { const box = el.querySelector('.gcRes'); if (box) box.classList.add('skip'); return; }
-  if (a === 'resok') { const box = el.querySelector('.gcRes'); if (box) box.className = 'gcRes hide'; return; }
+  if (a === 'skip') return gxSkip();
+  if (a === 'flipall') return gxFlipAll();
+  if (a === 'resok') { gxClear(); const box = el.querySelector('.gcRes'); if (box) { box.className = 'gcRes hide'; box.innerHTML = ''; } return; }
   if (b.dataset.pull) return doPull(b.dataset.pull);
   if (b.dataset.slot) { view = 'slot:' + b.dataset.slot; return render(); }
   if (b.dataset.eq != null) { const [s, id] = b.dataset.eq.split(':'); equip(s, id); view = 'main'; return render(); }
@@ -384,6 +522,46 @@ function onClick(e) {
   if (b.dataset.stx) { const r = exchangeSt(b.dataset.stx); view = 'main'; render(); if (r) showResults([r], 'メダルで球場を開きました'); return; }
   if (b.dataset.evbuy) { const [id, i] = b.dataset.evbuy.split(':'); const g = Ev.buy(id, +i); if (g) { const t = applyGift(g.k === 'stm' ? { stm: g.n } : g.k === 'tix' ? { tix: g.n } : { item: g.id }); toast = '交換しました: ' + t.join('・'); } render(); }
 }
-window.addEventListener('keydown', (e) => { if (isOpen() && e.key === 'Escape') { e.stopPropagation(); close(); } }, true);
+window.addEventListener('keydown', (e) => { if (isOpen() && e.key === 'Escape' && gx && gx.open.some((x) => !x)) { e.stopPropagation(); gxSkip(); return; } if (isOpen() && e.key === 'Escape') { e.stopPropagation(); close(); } }, true);
 try { Ev.refresh(); } catch (e) { /* */ }
 try { window.__bpGear = { open, close, isOpen, load, save, pull, exchange, exchangeSt, equip, grant, applyGift, login, settleOwed, bonus, bestTag, parseTag, rateTable, stPool, wonStadiums, ITEMS, BY_ID, SLOTS, RAR, iconHtml, bonusOf, PITY }; } catch (e) { /* */ }
+// 11/30 深夜 BP がどこからでも見える札(持ち主「所持ポイントがどこからでも見れるように」)と、タイトルのガチャのボタン(「ガチャボタン一つ足して」)。
+//   1 つの札で両方: タイトルが一番上に出ている時は「ガチャ BP 1,234」のボタン、ほかの画面(キャリア・ランキング・対戦・一時停止)では右上の小さな「BP 1,234」。
+//   守っている最中(画面の札が出ていない時 = __app.overlay が false)は出さない(プレーの邪魔をしない。一時停止の画面では出る)。ガチャの画面の中は見出しの BP を使う。
+//   押すとガチャが開き、閉じると元の画面へ戻る。数は 'bp:points'(points.js)ですぐ変わる。
+let chipEl = null;
+function chipNum() { try { return Pt.balance().toLocaleString(); } catch (e) { return '0'; } }
+function chipPaint() {
+  if (chipEl) { const b = chipEl.querySelector('.bcN b'); if (b) b.textContent = chipNum(); }
+  if (isOpen()) { const g = el.querySelector('.gcBp'); if (g) g.innerHTML = `<i>BP</i>${chipNum()}`; }
+}
+function chipSync() {
+  if (!document.body) return;
+  if (!chipEl) {
+    chipEl = document.createElement('button'); chipEl.id = 'bpChip'; chipEl.type = 'button'; chipEl.setAttribute('aria-label', 'ガチャ(BP)');
+    chipEl.innerHTML = '<span class="bcG">ガチャ</span><span class="bcN"><i>BP</i><b>0</b></span>';
+    document.body.appendChild(chipEl);
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) chipEl.addEventListener(ev, (e) => e.stopPropagation());
+    chipEl.addEventListener('click', (e) => {
+      e.stopPropagation(); if (isOpen()) return;
+      open({ onClose: () => { chipSync(); try { const C = window.__career && window.__career.ui; if (C && C.hub && !C.hub.classList.contains('hide') && C.renderHub) C.renderHub(); } catch (er) { /* */ } } });
+      chipSync();
+    });
+    chipPaint();
+  }
+  const app = window.__app, t = document.getElementById('title');
+  const ttl = !!(t && !t.classList.contains('hide') && t.classList.contains('uiSet') && t.classList.contains('fxSet'));
+  const ls = document.getElementById('loadScreen');
+  let on = (ttl || !!(app && app.overlay)) && !isOpen() && !(ls && !ls.classList.contains('hide'));
+  let onTitle = false;
+  if (on) {
+    // 一番上に出ている物を見る(タイトルの上にロッカーなどが重なっている時は 小さい札)
+    let hit = null; try { hit = document.elementsFromPoint(innerWidth / 2, innerHeight * 0.3).find((x) => { if (x === chipEl || chipEl.contains(x)) return false; const r = x.getBoundingClientRect(); return r.width >= innerWidth * 0.8 && r.height >= innerHeight * 0.8; });   /* 画面いっぱいの物(紙吹雪などの小さな飾りは見ない) */ } catch (e) { /* */ }
+    onTitle = ttl && !!hit && t.contains(hit);
+    if (!onTitle && hit && hit.id === 'view') on = false;   // 球場の絵だけ = 守っている・歩いている最中
+  }
+  chipEl.classList.toggle('on', on); chipEl.classList.toggle('ttl', onTitle);
+}
+window.addEventListener('bp:points', () => { try { chipPaint(); } catch (e) { /* */ } });
+window.addEventListener('storage', (e) => { if (e.key === 'r4walk.bp.v1') try { chipPaint(); } catch (er) { /* */ } });
+setInterval(() => { try { chipSync(); } catch (e) { /* */ } }, 400);

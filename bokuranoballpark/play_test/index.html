@@ -33,8 +33,8 @@
 <link rel="stylesheet" href="./load.css?v=202611301930">
 <link rel="stylesheet" href="./standcatch.css?v=1129t"><!-- 11/25 スタンドで捕る -->
 <link rel="stylesheet" href="./career.css?v=1130rk"><!-- 11/25 守備のキャリア -->
-<link rel="stylesheet" href="./gear.css?v=1130a"><!-- 11/28 夜 道具ガチャ(js/gear.js) -->
-<link rel="stylesheet" href="./versus.css?v=1130vs2"><!-- 11/30 夜 オンライン対戦(js/versus.js) -->
+<link rel="stylesheet" href="./gear.css?v=1130gx"><!-- 11/28 夜 道具ガチャ(js/gear.js) -->
+<link rel="stylesheet" href="./versus.css?v=1201vs3"><!-- 11/30 夜 オンライン対戦(js/versus.js) -->
 <link rel="stylesheet" href="./locker.css?v=1126s"><!-- 11/26 着せ替え(ロッカー・コレクション・選手カードの枠) -->
 </head>
 <body>
@@ -176,6 +176,7 @@
 
 <script type="importmap">
 { "imports": {
+  "./js/gear.js?v=1130a": "./js/gear.js?v=1130gx",
   "three": "./vendor/three/build/three.module.js",
   "three/addons/": "./vendor/three/examples/jsm/",
   "three-mesh-bvh": "./vendor/three-mesh-bvh/build/index.module.js",
@@ -253,6 +254,6 @@
 <script type="module" src="./js/interfere.js?v=1130p"></script><!-- 11/29 夜 ぶつかり(人・打球・野手)・乱入して捕ったらアウト・ホームランボールの記念(js/interfere.js) -->
 <script type="module" src="./js/mischief.js?v=1130j"></script><!-- 11/29 夜 やんちゃ(叩く・殴る・投げて当てる・奪う)と自由度(拾う・捨てる・よじ登る・ジャンプ)。アプリ版(noPunch)は暴力と奪うを出さない(js/mischief.js) -->
 <script type="module" src="./js/gamesync.js?v=1130r"></script><script type="module" src="./js/whereis.js?v=1130i"></script><!-- 11/29 夜 誰がどこにいるか(地図の点・一覧・端の矢印) --><!-- 11/29 夜 同じ部屋で観戦の試合を同じにする(親が 1 球ごとに状態と乱数の種を書く。js/gamesync.js) -->
-<script type="module" src="./js/versus.js?v=1130vs2"></script><!-- 11/30 夜 オンライン対戦「同じ打球で対決」(5 球の UZR で勝負・日替わりの球場・勝ち越しランキング。js/versus.js) -->
+<script type="module" src="./js/versus.js?v=1201vs9"></script><!-- 11/30 夜 オンライン対戦「同じ打球で対決」(5 球の UZR で勝負・日替わりの球場・勝ち越しランキング。js/versus.js) -->
 </body>
 </html>
