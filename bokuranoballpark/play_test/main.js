@@ -15,7 +15,7 @@ import { Crowd, fixSeatsGen, fixSeatsVisualGen, fixSeatsSideGen, seatDownhillGen
 import { Athlete as Person, loadAthletes, updateAthletes, setAthleteLod, setAthleteDetail } from './js/athletes.js';
 import { createGfx, QUALS, QUAL_ORDER, TOUCH_ORDER } from './js/gfx.js';   // 見た目の作り(画質の段・空・影・後処理・材質。docs/画質の引き継ぎ.md)
 import { Defense } from './js/defense.js';
-import { buildMitt, mittColor } from './js/fpmitt.js';   // 11/28 夜 一人称のミット(捕手・一塁)
+import { buildMitt, mittColor, loadMittModel } from './js/fpmitt.js';   // 11/28 夜 一人称のミット(捕手・一塁)
 import { Play } from './js/play.js';
 import { CursorGame } from './js/cursorplay.js';   // 11/20 夜 カーソルで打つ・投げる(打席・マウンド。docs/カーソルで打つ・投げる.md。?oldbat=1 で前の打席・マウンドに戻る)
 import { UI } from './js/ui.js';
@@ -2336,13 +2336,36 @@ function fpPocket(amt) {
 //   形は js/fpmitt.js で新しく作った物(捕手 = 丸く厚いキャッチャーミット・一塁 = 縦長で親指が分かれたファーストミット)。スキャンのグラブと同じ座標(手首が原点)なので、
 //   出し方・動き(fpGlovePose)・球を置く所(FPG.pocket)はそのまま。替えるのはグラブを隠してミットを出すことと、画面の広がりを測る点(FPG.samp)だけ。
 //   ミットはその位置で初めて捕った時に 1 回だけ作る(ほかの位置では作らない = 重さは増えない)。色は着せ替えのグラブの色。?nomitt=1 で前の形(どの位置もグラブ)
-const FPM = { kind: 'g', meshes: {}, samp: {}, base: null };
+// 12/1 持ち主「もっとリアルにして 現実世界のミット参考にしてちゃんと3dで作ってください」: Blender で作った模型(models/fp_mitt_c.glb・fp_mitt_fb.glb、js/fpmitt.js の loadMittModel)に替える。
+//   捕手・一塁を守って一人称になったら読み始め、読めたら次に出す時から使う(読めるまで・読めない時は上の作った形)。閉じる動きは模型の形の変化 close、
+//   色・柄・糸の色はスキャンのグラブと同じ着せ替えのシェーダー(cosmetics の patchGlove)。?oldmitt=1 で 11/28 の作った形
+const FPM = { kind: 'g', meshes: {}, samp: {}, base: null, glb: {}, ready: {}, U: {}, cosKey: {} };
 function fpMittKind() { if (params.has('nomitt')) return 'g'; const my = defense && defense.my; return my === 'C' ? 'c' : my === '1B' ? 'fb' : 'g'; }
 function fpMittSet() {
   if (!fpGloveMesh || !fpGlove) return;
   const kind = fpMittKind();
-  if (kind !== 'g') { const m = FPM.meshes[kind]; if (m) m.material.color.setHex(mittColor()); }
-  if (kind === FPM.kind) return;
+  if (kind !== 'g' && !params.has('oldmitt') && !FPM.glb[kind]) {
+    FPM.glb[kind] = 'loading';
+    loadMittModel(gltfLoader, kind).then((root) => { FPM.ready[kind] = root; }).catch((e) => { console.warn('fp_mitt', e); FPM.glb[kind] = 'fail'; });
+  }
+  let swap = false;
+  if (kind !== 'g' && FPM.ready[kind]) {
+    const root = FPM.ready[kind]; FPM.ready[kind] = null; FPM.glb[kind] = 'ok';
+    const old = FPM.meshes[kind]; if (old) { fpGlove.remove(old); old.material.dispose(); }   // 作った形は三人称と共有なので、形は捨てない
+    root.visible = false; fpGlove.add(root); FPM.meshes[kind] = root;
+    const C = window.__bpCos, mat = root.userData.mesh.material;
+    try { if (C && C.patchGlove && C.gloveUniforms) { FPM.U[kind] = C.gloveUniforms(); C.patchGlove(mat, FPM.U[kind]); } } catch (e) { FPM.U[kind] = null; }
+    const pa = root.userData.mesh.geometry.attributes.position, Q = []; for (let i = 0; i < pa.count; i += 37) Q.push(new THREE.Vector3(pa.getX(i), pa.getY(i) + 0.154, pa.getZ(i))); FPM.samp[kind] = Q;
+    swap = kind === FPM.kind;
+  }
+  if (kind !== 'g') {
+    const m = FPM.meshes[kind];
+    if (m && m.userData.glb) {
+      if (FPM.U[kind]) { try { const C = window.__bpCos, e = C.eq(), key = e.gcolor + '|' + e.gpat; if (FPM.cosKey[kind] !== key) { FPM.cosKey[kind] = key; C.setGlove(FPM.U[kind], m.userData.mesh.material); } } catch (er) { /* 着せ替えなし: 絵の色のまま */ } }
+    } else if (m) m.material.color.setHex(mittColor());
+  }
+  window.__app.fpMittReady = (k) => !!(FPM.meshes[k] && (FPM.meshes[k].userData.glb || FPM.glb[k] === 'fail' || params.has('oldmitt')));
+  if (kind === FPM.kind && !swap) return;
   if (!FPM.base) FPM.base = FPG.samp;
   if (kind !== 'g' && !FPM.meshes[kind]) {
     const m = buildMitt(kind); m.material.color.setHex(mittColor()); m.visible = false; fpGlove.add(m); FPM.meshes[kind] = m;
@@ -2490,6 +2513,7 @@ function updateFpGlove(dt = 1 / 60) {
   fpGlove.position.copy(_pose.pos).applyQuaternion(camera.quaternion).add(camera.position);
   fpGlove.quaternion.copy(camera.quaternion).multiply(_pose.q);
   if (fpGloveMesh && fpGloveMesh.morphTargetInfluences) fpGloveMesh.morphTargetInfluences[0] = _pose.close;
+  { const mm = FPM.kind !== 'g' && FPM.meshes[FPM.kind], mt = mm && mm.userData.mesh; if (mt && mt.morphTargetInfluences) mt.morphTargetInfluences[0] = _pose.close; }   // 12/1 ミットの模型も閉じる
   fpPocket(u < 0.55 ? 1 : 1 - sm(Math.min(1, (u - 0.55) / 0.2)));   // 球を持ちかえたら、くぼみを戻す
   // 球はポケットの奥に(手が下がり始めたら右手へ持ちかえる: 元の所へ寄せる)。大きさは本物の比(グラブと同じ倍率)
   if (FPG.hold != null && d && d.ballView && !d.ballView.mesh.visible) { d.ballView.mesh.visible = true; d.holderFig = 'me'; }   // 調整用: 球も置く

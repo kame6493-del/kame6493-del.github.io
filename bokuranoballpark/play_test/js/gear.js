@@ -104,14 +104,21 @@ for (const [slot, M] of Object.entries(MORE)) {
 export const ITEMS = ITEMS0;
 export const BY_ID = Object.fromEntries(ITEMS.map((x) => [x.id, x]));
 // 12/1 新しい道具(events.js の items)。[id, 部位, レア度, 名前, 絵の元, 色を回す角度, 効果]。日付が来た物だけ足す。
-const BASE_ART = new Set(RAW.map((r) => r[0]));
+// 12/1 昼 新しい道具 36 種の本物の絵(ChatGPT。img/gear/items/<id>.webp)。ここにある id は、予定表の絵の元・色替えに関係なく自分の絵を使う
+//   (置いてある予定表・端末に覚えた形が古い絵の元のままでも本物の絵が出る)。元の絵は ui_renew_1201/gear_new/、切り出しは ui_renew_1201/tools/cut_gear_new.py
+const NEW_ART = ['g_ssr4', 's_sr7', 'b_sr7', 'a_r9', 'g_r9', 's_n7', 'b_ssr4', 'g_sr7', 'a_sr7', 's_r9', 'b_r9', 'g_n7',
+  'a_ssr4', 's_sr8', 'b_sr8', 'g_r10', 'a_r10', 'b_n7', 's_ssr4', 'g_sr8', 'a_sr8', 'b_r10', 's_r10', 'a_n7',
+  'g_ssr5', 'b_sr9', 's_sr9', 'a_r11', 'g_r11', 's_n8', 'b_ssr5', 'a_sr9', 'g_sr9', 's_r11', 'b_r11', 'g_n8'];
+const BASE_ART = new Set([...RAW.map((r) => r[0]), ...NEW_ART]);
 const PRE = { glove: 'g', spike: 's', band: 'b', sleeve: 'a' };
 const WKEY = 'r4walk.gear.items.v1';
 function waveItem(r, f) {
-  const [id, slot, rar, name, art, dh, fx] = r;
-  if (!SLOTS[slot] || !RAR[rar] || !BASE_ART.has(art)) return null;
+  const [id, slot, rar, name, art0, dh, fx] = r;
+  if (!SLOTS[slot] || !RAR[rar] || !BASE_ART.has(art0)) return null;
   if (!new RegExp(`^${PRE[slot]}_${rar.toLowerCase()}[0-9]{1,3}$`).test(String(id))) return null;
-  return { id: String(id), slot, rar, name: String(name || '').slice(0, 16) || String(id), col: (BY_ID[art] || {}).col || '#888', art, dh: Math.max(-360, Math.min(360, +dh || 0)), fx: ['inv', 'gold', 'blue'].includes(fx) ? fx : '', f, wave: 1 };
+  const own = BASE_ART.has(String(id)), art = own ? String(id) : art0;   // 12/1 昼 自分の絵がある物は色替えしない
+  const col = (BY_ID[art0] || ITEMS.find((x) => x.slot === slot && x.rar === rar) || {}).col || '#888';
+  return { id: String(id), slot, rar, name: String(name || '').slice(0, 16) || String(id), col, art, dh: own ? 0 : Math.max(-360, Math.min(360, +dh || 0)), fx: !own && ['inv', 'gold', 'blue'].includes(fx) ? fx : '', f, wave: 1, art0 };
 }
 let learned = (() => { try { const a = JSON.parse(localStorage.getItem(WKEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
 export function syncWaves() {
@@ -122,7 +129,7 @@ export function syncWaves() {
   for (const { r, f } of cand) {
     if (!(f <= t)) continue;
     const x = waveItem(r, f); if (!x) continue;
-    if (!learned.some((y) => y.id === x.id)) { learned.push({ id: x.id, slot: x.slot, rar: x.rar, name: x.name, art: x.art, dh: x.dh, fx: x.fx, f }); learn = true; }
+    if (!learned.some((y) => y.id === x.id)) { learned.push({ id: x.id, slot: x.slot, rar: x.rar, name: x.name, art: x.art0, dh: +r[5] || 0, fx: r[6] || '', f }); learn = true; }   // 12/1 昼 覚えるのは予定表の絵の元(前の版に戻しても消えない)
     if (BY_ID[x.id]) continue;
     ITEMS.push(x); BY_ID[x.id] = x; add++;
   }
