@@ -1,11 +1,16 @@
 // 11/30 夜 ボールパークポイント(BP)。持ち主「ゲーム内ポイント要素」「ガチャをドパドパ」「バランスが崩壊しないように」。
-// 遊んでたまるだけ。お金では買えない(お金で直接・間接にガチャを引かせない = 全年齢のまま。11/29 持ち主)。
+// 遊んでたまるだけ。お金では買えない(お金で直接・間接にガチャを引かせない = 全年齢のまま。11/29 持ち主)。→ 12/1 アプリ版だけ有償の BP を売る(下の 12/1 の節)。
 //   試合(守備のキャリア): 60 + ファイン 15 + 好プレー 5 + 刺殺・補殺 2 + UZR プラス 40×UZR(上限 40) + 無失策 20、1 試合 200 まで。
 //     その日 20 試合を超えた分は半分(ため込みすぎの止め)。イベントの倍率(events.js)を掛ける。
 //   ログイン 50 / 日。毎日の課題 3 つ 各 100。
 //   目安: 1 日 30 分(6 試合)で 約 1,000 BP = ガチャ 10 回くらい。
 // 使い道はガチャ(gear.js: 1 回 100・10 回 900)。表は docs/bp_gacha_events_1130.md。
 // 保存は localStorage の r4walk.bp.v1(端末の中だけ)。
+// 12/1 10:40 持ち主「課金して追加ポイント買える追加できるようにして」(年齢区分が上がるのを承知で BP を売る。11/29 の「全年齢のまま」はこれで上書き)。
+//   有償の BP(アプリ版のショップで買う。shop/shop.js が addPaid で足す)は、遊んでたまる BP(bp)と分けて paid に持つ。
+//   paid: [{ n: 残り, n0: 買った数, t: 買った時, exp: 消える時(t + 180 日), tid: 購入の記録, pid: 商品 }]
+//   180 日で消える(資金決済法の前払式支払手段。有効期限 6 か月以内は届け出が要らない)。消えた分は log に残す。
+//   使う時は 無料の BP から先に、足りない分を有償の BP の 消える日が早い物から。確率・中身・半額・ステップアップは どちらで払っても同じ。
 import * as Ev from './events.js?v=1130a';
 
 const KEY = 'r4walk.bp.v1';
@@ -14,16 +19,55 @@ export const LOGIN_BP = 50, MISSION_BP = 100, GAME_MAX = 200, SOFT_GAMES = 20;
 
 const dayKey = (t) => { const d = t ? new Date(t) : new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const today = () => dayKey();
-const fresh = () => ({ v: 1, bp: 0, total: 0, day: '', games: 0, login: '', mis: { day: '', list: [] }, evl: {}, log: [] });
+const fresh = () => ({ v: 1, bp: 0, total: 0, day: '', games: 0, login: '', mis: { day: '', list: [] }, evl: {}, log: [], paid: [] });
+export const PAID_DAYS = 180;
+const DAY = 86400000;
+const okLot = (o) => o && typeof o === 'object' && Number.isFinite(+o.n) && Number.isFinite(+o.exp);
 export function load() {
-  try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') return { ...fresh(), ...j, mis: j.mis || { day: '', list: [] }, evl: j.evl || {}, log: Array.isArray(j.log) ? j.log : [] }; } catch (e) { /* 新しく */ }
+  try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') return expire({ ...fresh(), ...j, mis: j.mis || { day: '', list: [] }, evl: j.evl || {}, log: Array.isArray(j.log) ? j.log : [], paid: Array.isArray(j.paid) ? j.paid.filter(okLot) : [] }); } catch (e) { /* 新しく */ }
   return fresh();
 }
 export function save(S) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 残せなくても遊べる */ } try { window.dispatchEvent(new CustomEvent('bp:points')); } catch (e) { /* */ } }
 const addLog = (S, n, why) => { S.log.unshift({ n, why, t: Date.now() }); S.log = S.log.slice(0, 40); };
 function add(S, n, why) { n = Math.max(0, Math.round(n)); if (!n) return 0; S.bp += n; S.total += n; addLog(S, n, why); return n; }
-export const balance = () => load().bp;
-export function spend(n) { const S = load(); if (S.bp < n) return false; S.bp -= n; addLog(S, -n, 'ガチャ'); save(S); return true; }
+// 12/1 有償の BP: 期限の過ぎた分を外す(読むたびに。外した時は保存して log に「期限切れ」)
+function expire(S) {
+  const now = Date.now(), gone = S.paid.filter((o) => +o.exp <= now && +o.n > 0);
+  if (!gone.length && S.paid.every((o) => +o.n > 0 && +o.exp > now)) return S;
+  for (const o of gone) addLog(S, -Math.round(+o.n), '有償の BP の期限切れ');
+  S.paid = S.paid.filter((o) => +o.exp > now && +o.n > 0);
+  if (gone.length) save(S);
+  return S;
+}
+const paidSum = (S) => S.paid.reduce((a, o) => a + Math.max(0, Math.round(+o.n)), 0);
+export const freeBalance = () => load().bp;
+export const paidBalance = () => paidSum(load());
+export const balance = () => { const S = load(); return S.bp + paidSum(S); };
+// 有償の BP の残りの組(消える日が早い順)。ガチャの画面・ショップの札に出す
+export function paidLots() { return load().paid.slice().sort((a, b) => a.exp - b.exp).map((o) => ({ n: Math.round(+o.n), exp: +o.exp, t: +o.t, pid: o.pid || '' })); }
+// 無料の BP から先に使い、足りない分を有償の BP の消える日が早い物から
+export function spend(n) {
+  const S = load(); n = Math.round(n);
+  if (S.bp + paidSum(S) < n) return false;
+  const f = Math.min(S.bp, n); S.bp -= f; let rest = n - f;
+  for (const o of S.paid.slice().sort((a, b) => a.exp - b.exp)) { if (rest <= 0) break; const k = Math.min(Math.round(+o.n), rest); o.n = Math.round(+o.n) - k; rest -= k; }
+  S.paid = S.paid.filter((o) => o.n > 0);
+  addLog(S, -n, f === n ? 'ガチャ' : f > 0 ? `ガチャ(有償 ${n - f})` : 'ガチャ(有償)');
+  save(S); return true;
+}
+// 有償の BP を足す(shop/shop.js から。購入の記録 tid ごとに 1 回だけ。同じ tid は足さない)。t は買った時(ストアの purchaseDate)。返り: 足した数
+export function addPaid(n, tid, t, pid) {
+  const S = load(); n = Math.max(0, Math.round(n)); if (!n) return 0;
+  const id = String(tid || 'local-' + Date.now());
+  S.paidSeen = S.paidSeen && typeof S.paidSeen === 'object' ? S.paidSeen : {};
+  if (S.paidSeen[id]) return 0;
+  const t0 = Number.isFinite(+t) && +t > 0 ? Math.min(+t, Date.now()) : Date.now(), exp = t0 + PAID_DAYS * DAY;
+  S.paidSeen[id] = t0;
+  if (exp <= Date.now()) { save(S); return 0; }   // もう期限の過ぎた購入(古い記録)は足さない
+  S.paid.push({ n, n0: n, t: t0, exp, tid: id, pid: pid || '' });
+  addLog(S, n, '有償の BP(購入)');
+  save(S); return n;
+}
 
 // ------------------------------------------------------------ 毎日の課題(日ごとに 3 つ。日付から決める = 誰でも同じ日は同じ課題)
 export const MISSIONS = [
@@ -88,4 +132,4 @@ export function earnGame(g) {
   return { bp: n, parts, soft, mul, mis: done };
 }
 
-try { window.__bpPoints = { load, balance, spend, missions, dailyLogin, earnGame, COST1, COST10 }; } catch (e) { /* */ }
+try { window.__bpPoints = { load, balance, freeBalance, paidBalance, paidLots, addPaid, spend, missions, dailyLogin, earnGame, COST1, COST10, PAID_DAYS }; } catch (e) { /* */ }

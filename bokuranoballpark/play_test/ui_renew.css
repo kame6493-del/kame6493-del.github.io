@@ -345,6 +345,46 @@
 .uiR .gcPickB.on{border-color:#fff3b0;box-shadow:0 0 12px rgba(255,211,74,.55),0 3px 0 rgba(3,8,28,.7)}
 .uiR .gcNote{color:#cfe0ff}
 .uiR .gcT{background:rgba(5,12,38,.6);border-radius:10px}
+/* 12/1 BP を買う入口(BP の札の「＋」・足りない時の「BP を買う」)と有償の BP の行。12/1 球場の札(持ち主「球場が当たる説明はありますかね」) */
+.uiR .gcTop:has(.gcBpPlus) .gcBp{right:42px}
+.uiR .gcBpPlus{position:absolute;right:0;top:11px;width:36px;height:36px;padding:0;border:2px solid #fff3b0;border-radius:50%;cursor:pointer;
+  background:radial-gradient(circle at 38% 30%,#fff5b8,var(--u-gold) 50%,var(--u-gold3));color:#fff;font:400 22px/1 var(--u-head);-webkit-text-stroke:3px #6a3a00;paint-order:stroke fill;
+  box-shadow:0 0 0 2px rgba(5,12,38,.85),0 3px 0 rgba(0,0,0,.45)}
+.uiR .gcBpPlus:active{translate:0 2px}
+@media (max-width:420px){ .uiR .gcBpPlus{top:9px} .uiR .gcTop:has(.gcBpPlus){justify-content:flex-start} .uiR .gcTop:has(.gcBpPlus) h1{margin:0 0 0 56px} }
+.uiR .gcSheet>.gcPaidL{order:1}
+.uiR .gcPaidL{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;padding:8px 12px;border-radius:12px;background:rgba(5,12,38,.72);box-shadow:inset 0 0 0 1.5px rgba(255,211,74,.55)}
+.uiR .gcPaidL span{font-weight:800;color:#fff}
+.uiR .gcPaidL b{font-family:var(--u-head);font-weight:400;color:var(--u-gold);font-variant-numeric:tabular-nums}
+.uiR .gcPaidL small{font-size:12px;font-weight:700;color:#ffe58a}
+.uiR .gcBuyBp{grid-column:1 / -1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;padding:6px 10px;border:2px solid #fff3b0;border-radius:14px;cursor:pointer;
+  background:linear-gradient(180deg,#5fe06a,#1a9a32 55%,#0f7a2c);box-shadow:0 4px 0 #0b4a18,0 0 0 2px rgba(5,12,38,.6);color:#fff}
+.uiR .gcBuyBp b{font:400 19px/1.1 var(--u-head);-webkit-text-stroke:4px #08380f;paint-order:stroke fill}
+.uiR .gcBuyBp small{font-size:11.5px;font-weight:800;color:#f2ffe8;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.uiR .gcBuyBp:active{translate:0 2px}
+.uiR .gcSheet>.gcStBan,.uiR .gcSheet>.gcStWeb{order:2}
+.uiR .gcStBan{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;padding:10px 12px 10px;border:0;border-radius:14px;cursor:pointer;text-align:left;color:#fff;font-family:var(--u-body);
+  background:radial-gradient(ellipse at 85% 0%,rgba(255,211,74,.28),transparent 55%),var(--u-panel);box-shadow:var(--u-edge)}
+.uiR .gcStBan:active{translate:0 2px}
+.uiR .gcStH{display:flex;align-items:center;gap:8px}
+.uiR .gcStH b{font:400 clamp(19px,5.6vw,23px)/1.1 var(--u-head);color:var(--u-gold);-webkit-text-stroke:4px var(--u-ink);paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.uiR .gcStH em{margin-left:auto;padding:4px 14px;font:400 15px/1 var(--u-head);font-style:normal;color:#fff;-webkit-text-stroke:3px var(--u-ink);paint-order:stroke fill;
+  background:url("img/ui/chip_SSR.webp?v=1201") center/100% 100% no-repeat}
+.uiR .gcStBan>small{font-size:12px;font-weight:800;color:#e8eefc;line-height:1.4}
+.uiR .gcStStrip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.uiR .gcStStrip i{display:block;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1.5px rgba(255,211,74,.7)}
+.uiR .gcStStrip img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.uiR .gcStGo{align-self:flex-end;font-size:12.5px;font-weight:800;color:var(--u-gold)}
+.uiR .gcStBall{flex:0 0 auto;position:relative;display:inline-block;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#eceff4 55%,#b9c0cc);box-shadow:0 0 0 2px var(--u-ink),0 2px 0 rgba(0,0,0,.4);overflow:hidden}
+.uiR .gcStBall::before,.uiR .gcStBall::after{content:"";position:absolute;top:-4px;width:18px;height:30px;border-radius:50%;border:2px dashed #d8322a}
+.uiR .gcStBall::before{left:-12px}.uiR .gcStBall::after{right:-12px}
+.uiR .gcStWeb{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:var(--u-panel);box-shadow:var(--u-edge)}
+.uiR .gcStWeb span{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.uiR .gcStWeb b{font-weight:800;color:var(--u-gold);font-size:14px}
+.uiR .gcStWeb small{font-size:11.5px;font-weight:700;color:#cfe0ff}
+.uiR .gcStWeb a{flex:0 0 auto;padding:7px 12px;border-radius:999px;border:2px solid #fff3b0;background:linear-gradient(180deg,#2c55b8,#0e2468);color:#fff;font-weight:800;font-size:13px;text-decoration:none;white-space:nowrap}
+.uiR .gcT tr.stIntro td{padding:6px 8px;font-size:12px;font-weight:700;line-height:1.5;color:#ffe58a;text-align:left}
+.uiR .gcPaidNote{color:#ffe58a}
 
 /* ================================================================ プレー中の札(見やすさとプレーの邪魔にならないことが一番。大きさ・置き場所は今のまま、色と縁だけ) */
 .uiR #board,.uiR #runMap{background:linear-gradient(180deg,rgba(14,30,80,.78),rgba(5,12,38,.78));border:1.5px solid rgba(255,211,74,.75);box-shadow:0 0 0 1.5px rgba(5,12,38,.6),0 3px 8px rgba(0,0,0,.35)}

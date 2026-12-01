@@ -2,6 +2,9 @@
 //   「球場は課金アイテムなので相応の難易度」「イベントを開いて運用」「バランスが崩壊しないように」)。表は docs/bp_gacha_events_1130.md。
 // 引くのは遊んでたまる物だけ: BP(points.js。1 回 100・10 回 900)・無料の券・10 回の券(イベントのログインボーナス)。
 //   お金で直接・間接に引く道は作らない(11/29 持ち主「全年齢のまま」)。前のアプリの課金(bp_gacha_*)とシーズンパスの毎日 1 回は外した。
+//   → 12/1 10:40 持ち主「課金して追加ポイント買える」: アプリ版だけ BP を売る(shop/shop.js の __bpStore.bp・openBp)。引くのは今まで通り BP で、
+//     無料の BP から先に使う(points.js の spend)。確率・中身・天井・メダル・半額・ステップアップは 有償の BP でも同じ。入口は BP の札の「＋」と、足りない時の「BP を買う」。
+//   12/1 10:45 持ち主「球場が当たる説明はありますかね」: バナーの下に球場の札(確率・メダル交換・当たる球場の絵。押すと確率の球場の行へ)。ブラウザ版は 1 行で App Store へ。
 // 道具: 守備の道具 4 種(グラブ・スパイク・リストバンド・アームスリーブ)× N/R/SR/SSR。付けると守備のキャリアの動きが少し良くなる(上限あり)。
 //   効き方: 能力(肩・守備)に「その場だけ足す点」。点の帯は 11/30 夜に半分ほどに下げた(N 1〜2・R 2〜3・SR 3〜5・SSR 4〜8。実力のゲーム)
 //   = 道具を何個足しても強さの上限は同じ(オンラインの釣り合いを崩さない)。同じ物が出ると Lv が 1 上がる(Lv5 の後は天井の点)。
@@ -105,6 +108,9 @@ export function stPool() {
   return STADIUMS.filter((s) => s.paid && !isOpenSt(s.id) && !(s.since && Date.parse(s.since) + 30 * 86400000 > t));
 }
 const stName = (id) => (STADIUMS.find((s) => s.id === id) || {}).name || id;
+// 12/1 BP を売る売り場(アプリ版でストアに BP の品がある時だけ。ブラウザ版は null)
+const bpStore = () => { try { const B = window.__bpStore; return B && B.bp && typeof B.openBp === 'function' ? B : null; } catch (e) { return null; } };
+const APPSTORE = 'https://apps.apple.com/jp/app/id6837152603';
 
 // ------------------------------------------------------------ 確率の表
 function rarTable() {
@@ -295,12 +301,14 @@ function render() {
   if (view === 'pity') { el.innerHTML = pityHtml(load()); return; }
   if (view === 'stx') { el.innerHTML = stxHtml(load()); return; }
   if (view.startsWith('evshop:')) { el.innerHTML = evShopHtml(view.slice(7)); return; }
-  const S = load(), bp = Pt.balance(), T = rarTable(), pool = stPool(), owned = Object.keys(S.own).filter((id) => BY_ID[id]).length, mul = Ev.bpMul();
+  const S = load(), bp = Pt.balance(), T = rarTable(), pool = stPool(), owned = Object.keys(S.own).filter((id) => BY_ID[id]).length, mul = Ev.bpMul(), sto = bpStore();
   el.innerHTML = `<div class="gcSheet">
-    <div class="gcTop"><button class="gcBack" data-act="close">戻る</button><h1>ガチャ</h1><span class="gcBp"><i>BP</i>${bp.toLocaleString()}</span></div>
+    <div class="gcTop"><button class="gcBack" data-act="close">戻る</button><h1>ガチャ</h1><span class="gcBp"><i>BP</i>${bp.toLocaleString()}</span>${sto ? '<button class="gcBpPlus" data-act="bpbuy" aria-label="BP を買う">＋</button>' : ''}</div>
     ${toast ? `<div class="gcToast">${esc(toast).replace(/\n/g, '<br>')}</div>` : ''}
+    ${paidHtml()}
     ${eventsHtml()}
     <div class="gcHero"><div class="gcHeroArt"></div><div class="gcHeroTx"><b>守備の道具${pool.length ? ' と 球場' : ''}</b><small>グラブ・スパイク・リストバンド・アームスリーブ ${ITEMS.length} 種${pool.length ? ` ・ まだ開いていない球場 ${pool.length} つ` : ''}</small><small>BP は試合・課題・ログインでたまります${mul > 1 ? ` ・ いまイベントで ${mul} 倍` : ''}</small></div></div>
+    ${stBanHtml(pool, T)}
     <div class="gcRates">${T.ST ? `<span class="rST">球場 ${pct(T.ST)}</span>` : ''}<span class="rSSR">SSR ${pct(T.SSR)}</span><span class="rSR">SR ${pct(T.SR)}</span><span class="rR">R ${pct(T.R)}</span><span class="rN">N ${pct(T.N)}</span><button class="gcLink" data-act="rates">出る物と確率 ›</button></div>
     <div class="gcPulls">
       <button class="gcPull" data-pull="bp1"${busy || bp < Pt.COST1 ? ' disabled' : ''}>1 回<small>${Pt.COST1} BP</small></button>
@@ -308,6 +316,7 @@ function render() {
       ${S.ten > 0 ? `<button class="gcPull free" data-pull="ten"${busy ? ' disabled' : ''}>10 回の券で引く<small>${S.ten} 枚</small></button>` : ''}
       ${S.free > 0 ? `<button class="gcPull free" data-pull="free1"${busy ? ' disabled' : ''}>券で 1 回<small>${S.free} 枚</small></button>` : ''}
       ${S.free >= 10 ? `<button class="gcPull free" data-pull="free10"${busy ? ' disabled' : ''}>券で 10 回<small>10 回目は SR 以上</small></button>` : ''}
+      ${sto && bp < Pt.COST10 ? `<button class="gcBuyBp" data-act="bpbuy"><b>BP を買う</b><small>あと ${(Pt.COST10 - bp).toLocaleString()} BP で 10 回 ・ 有償の BP は 180 日で消えます</small></button>` : ''}
     </div>
     <div class="gcPity"><div class="gcBar"><i style="width:${Math.min(100, S.pt)}%"></i></div><span>道具の天井 ${Math.min(S.pt, PITY)} / ${PITY}</span>${S.pt >= PITY ? '<button class="gcPull sm" data-act="pity">SSR を選ぶ</button>' : `<small>あと ${PITY - S.pt} 回で SSR を 1 つ選べます</small>`}</div>
     ${pool.length ? `<div class="gcPity st"><div class="gcBar"><i style="width:${Math.min(100, S.stm / ST_MEDALS * 100)}%"></i></div><span>球場メダル ${Math.min(S.stm, ST_MEDALS)} / ${ST_MEDALS}</span>${S.stm >= ST_MEDALS ? '<button class="gcPull sm" data-act="stx">球場を選ぶ</button>' : '<small>1 回引くごとに 1 枚</small>'}</div>` : ''}
@@ -315,18 +324,34 @@ function render() {
     <h2 class="gcH">付けている道具 <small>集めた ${owned} / ${ITEMS.length}</small></h2>
     ${slotsHtml(S)}
     <p class="gcNote">同じ道具が出ると Lv が上がります(Lv${LV_MAX} まで。その後は天井の点に)。道具の点は 能力に足して効き、上限は 1 つあたり +${RAR.SSR.max} です。道具の差は小さく、打球の読みと捕り方(腕前)が一番効きます。</p>
-    <p class="gcNote">BP・券・メダルは遊んでたまる物だけです(お金では買えません)。全部そろえても特別な物はもらえません。</p>
+    <p class="gcNote">${sto ? 'BP は遊んでたまるほか、ショップで買えます(有償の BP は購入から 180 日で消え、払い戻しはできません。引く時は遊んでためた BP から先に使います)。券・メダルは遊んでたまる物だけです。' : 'BP・券・メダルは遊んでたまる物だけです(お金では買えません)。'}全部そろえても特別な物はもらえません。</p>
     <div class="gcRes hide"></div>
   </div>`;
   toast = '';
   GP.afterRender(el, view);   // 12/1 半額・ステップアップ・今日のピックアップ・図鑑(gachaplus.js)
 }
+// 12/1 有償の BP の残りと 消える日(一番早い物)
+const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; };
+function paidHtml() {
+  let L = []; try { L = Pt.paidLots(); } catch (e) { L = []; }
+  const n = L.reduce((a, o) => a + o.n, 0); if (!n) return '';
+  return `<div class="gcPaidL"><span>有償の BP <b>${n.toLocaleString()}</b></span><small>${L[0].n.toLocaleString()} BP が ${ymd(L[0].exp)} に消えます${L.length > 1 ? ` ・ ほか ${L.length - 1} 回分は もっと後` : ''}</small></div>`;
+}
+// 12/1 持ち主「球場が当たる説明はありますかね」: アプリ版は バナーの下に球場の札(押すと確率の球場の行へ)。ブラウザ版は 1 行で App Store へ
+function stBanHtml(pool, T) {
+  if (!appShop()) return `<div class="gcStWeb"><i class="gcStBall"></i><span><b>アプリ版では球場も当たります</b><small>${pct(ST_P)}・球場メダル ${ST_MEDALS} 枚で好きな球場と交換</small></span><a href="${APPSTORE}" target="_blank" rel="noopener">App Store ›</a></div>`;
+  if (!pool.length) return '';
+  return `<button class="gcStBan" data-act="strates"><span class="gcStH"><i class="gcStBall"></i><b>球場が当たる!</b><em>${pct(T.ST)}</em></span>`
+    + `<small>球場メダル ${ST_MEDALS} 枚で 好きな球場と交換 ・ まだ開いていない ${pool.length} 球場</small>`
+    + `<span class="gcStStrip">${pool.map((s) => `<i><img src="img/stadium_thumbs/${esc(s.id)}.jpg" alt="${esc(s.name)}" loading="lazy"></i>`).join('')}</span><span class="gcStGo">出る物と確率 ›</span></button>`;
+}
 function ratesHtml() {
   const { one, ten, T } = rateTable(), pool = stPool();
   const rows = (tbl, keys) => keys.map((r) => `<tr class="h"><th colspan="3">${r} 合計 ${pct(inRar(r).reduce((s, x) => s + tbl[x.id], 0))}</th></tr>${inRar(r).map((x) => `<tr><td>${iconHtml(x.id, 0, 'sm')}</td><td>${esc(x.name)}<small>${esc(SLOTS[x.slot].name)} ・ ${esc(SLOTS[x.slot].what)} +${bonusOf(x.id, 1)}〜+${bonusOf(x.id, LV_MAX)}</small></td><td class="p">${pct(tbl[x.id])}</td></tr>`).join('')}`).join('');
-  const stRows = pool.length ? `<tr class="h"><th colspan="3">球場 合計 ${pct(T.ST)}</th></tr>${pool.map((s) => `<tr><td>${stIcon(s.id, 'sm')}</td><td>${esc(s.name)}<small>球場が開きます</small></td><td class="p">${pct(one['st:' + s.id])}</td></tr>`).join('')}` : '';
+  const stRows = pool.length ? `<tr class="h" id="gcStRows"><th colspan="3">球場 合計 ${pct(T.ST)}</th></tr><tr class="stIntro"><td colspan="3">まだ開いていない球場だけが出ます。当たった球場は キャリアや試合で使えます。出てから 30 日の新しい球場は入りません。球場メダル ${ST_MEDALS} 枚でも 好きな球場と交換できます。</td></tr>${pool.map((s) => `<tr><td>${stIcon(s.id, 'sm')}</td><td>${esc(s.name)}<small>球場が開きます</small></td><td class="p">${pct(one['st:' + s.id])}</td></tr>`).join('')}` : '';
   return `<div class="gcSheet"><div class="gcTop"><button class="gcBack" data-act="main">戻る</button><h1>出る物と確率</h1></div>
     <p class="gcNote">1 回ずつ・10 回の 1〜9 回目は 左の表、10 回の 10 回目は 右の表(SR 以上)で決まります。${pool.length ? '球場は まだ開いていない物だけが出ます。' : ''}</p>
+    ${bpStore() || Pt.paidBalance() > 0 ? '<p class="gcNote gcPaidNote">有償の BP(ショップで買った BP)で引いても、確率・中身・10 回目の確定・天井・球場メダル・毎日の半額・ステップアップは すべて同じです。引く時は 遊んでためた BP から先に使います。</p>' : ''}
     <div class="gcTbls"><table class="gcT"><caption>1 回ごと</caption>${stRows}${rows(one, RAR_KEYS)}</table><table class="gcT"><caption>10 回目(SR 以上)</caption>${rows(ten, ['SSR', 'SR'])}</table></div>
     <p class="gcNote">道具の天井: 1 回引くごとに 1 点。${PITY} 点で SSR を 1 つ選べます。同じ道具は Lv${LV_MAX} まで上がり、その後は天井の点(N 1・R 2・SR 5・SSR 20)になります。${pool.length ? `球場メダル: 1 回引くごとに 1 枚。${ST_MEDALS} 枚で まだ開いていない球場を 1 つ選べます。` : ''}</p></div>`;
 }
@@ -528,6 +553,8 @@ function onClick(e) {
   if (a === 'close') return close();
   if (a === 'main') { view = 'main'; return render(); }
   if (a === 'rates') { view = 'rates'; return render(); }
+  if (a === 'strates') { view = 'rates'; render(); const r = el.querySelector('#gcStRows'); if (r) { el.scrollTop = 0; r.scrollIntoView({ block: 'start' }); } return; }   // 12/1 球場の札から確率の球場の行へ
+  if (a === 'bpbuy') { const B = bpStore(); if (B) B.openBp({ onDone: () => { if (isOpen() && !gx && view === 'main') render(); } }); return; }   // 12/1 BP を買う
   if (a === 'pity') { view = 'pity'; return render(); }
   if (a === 'stx') { view = 'stx'; return render(); }
   if (a.startsWith('evshop:')) { view = a; return render(); }

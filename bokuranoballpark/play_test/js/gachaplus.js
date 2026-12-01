@@ -13,6 +13,7 @@
 //   4. 図鑑: 道具ごと・レア度ごとの集め具合と「あと何個で一式」。そろうと称号(名前だけ。品は付けない = コンプガチャではない)。
 //   5. 10 回の結果をシェア(X): 札 10 枚の絵(1200×630)と文。share_x.js の確かめの画面を使う。
 // 確率・中身は全部「出る物と確率」に出す(ratesExtra)。見せかけの残り時間・期待だけさせる札は出さない。
+// 12/1 アプリ版は BP を買える(有償の BP)。半額・ステップアップは points.js の spend を通るので、有償の BP で引いても同じ扱い(無料の BP から先に使う)。
 // 保存は localStorage の r4walk.gacha.plus.v1(端末の中)。
 const KEY = 'r4walk.gacha.plus.v1';
 export const HALF = 50, DAILY_SHARE = 0.25;
@@ -177,7 +178,7 @@ export async function shareCanvas(res) {
     g.fillStyle = '#fff'; g.font = '900 22px "Dela Gothic One",sans-serif'; g.fillText(t === 'ST' ? '球場' : t, x + cw / 2, y + 30);
     g.font = '700 17px sans-serif'; const nm = r.st ? (G.stName(r.st)) : it ? it.name : ''; g.fillText(nm.length > 10 ? nm.slice(0, 10) + '…' : nm, x + cw / 2, y + ch - 16);
   });
-  g.font = '700 22px sans-serif'; g.fillStyle = '#cfe0ff'; g.fillText('BP は遊んでたまるポイント(お金では買えません)', W / 2, H - 22);
+  g.font = '700 22px sans-serif'; g.fillStyle = '#cfe0ff'; g.fillText('BP は試合・課題・ログインでたまるポイント', W / 2, H - 22);   // 12/1 アプリ版は BP も買えるので「お金では買えません」を外した
   return { cv, n };
 }
 async function shareTen(btn) {
