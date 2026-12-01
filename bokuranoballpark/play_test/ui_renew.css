@@ -422,3 +422,11 @@
 .uiR #result .tile b{font-size:clamp(18px,5.4vw,24px);line-height:1.15}
 /* 12/1 play/ だけにある「配信・プレスの方へ」(../press/)が下の金の帯に隠れないよう、帯より上・手前に出す */
 .uiR a[href$="press/"]{bottom:auto!important;top:max(56px,calc(env(safe-area-inset-top) + 48px))!important;right:auto!important;left:max(10px,env(safe-area-inset-left))!important;z-index:30!important;background:rgba(6,19,63,.55);padding:3px 8px;border-radius:999px}
+/* 12/1 持ち主「オンライン対戦 途切れてる」「名前が途切れてますね」: 狭いスマホ(〜420px)で、見出しの帯と右上の BP の札が重なる・ユーザーネームが2行に割れるのを直す */
+.uiR .vsName>b{white-space:nowrap;overflow:visible;font-size:clamp(13px,4.4vw,17px);letter-spacing:0}
+.uiR .vsName{flex-wrap:nowrap}
+.uiR .vsName>span{white-space:nowrap;flex:0 0 auto}
+@media (max-width:420px){
+  .uiR #bpChip:not(.ttl){transform:scale(.8);transform-origin:top right}
+  .uiR .carSheet .cTop h1.cLogo,.uiR .gcSheet .gcTop h1{max-width:calc(100% - 150px);font-size:clamp(15px,5vw,22px);letter-spacing:0;white-space:nowrap}
+}

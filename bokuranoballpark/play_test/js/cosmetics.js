@@ -94,7 +94,7 @@ const ballBag = () => LS.get('r4walk.ballbag', []);
 const hofN = () => { const a = LS.get('r4walk.career.hof.v1', []); return Array.isArray(a) ? a.length : 0; };
 // 12/1 道具の図鑑の節目(集めた種類の数)・☆5(どれか 1 つの道具)・毎週の課題(3 つ全部の週が 4 回)。gear.js の保存を直に読む(読み込みの輪を作らない)
 //   ZK_REWARD を false にすると、図鑑の節目の枠と称号を出さない(景品の決まりの確かめで止める時のためのスイッチ。docs/balance_1201.md)
-export const ZK_REWARD = true;
+export const ZK_REWARD = false;   // 12/1 BP を課金で売るので、「N 種類集めたら枠・称号」はコンプガチャ(景品表示法)に当たるおそれがあり止めた
 export const ZK_STEPS = [10, 25, 50, 75, 100];
 const gearOwn = () => { const g = LS.get('r4walk.gear.v1', null); return g && g.own && typeof g.own === 'object' ? g.own : {}; };
 export const gearKinds = () => Object.keys(gearOwn()).length;

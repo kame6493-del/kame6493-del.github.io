@@ -285,7 +285,7 @@ export function iconHtml(id, lv, cls, st) {
   return `<i class="gcIc r${x.rar} s-${x.slot}${st ? ' st' + st : ''}${cls ? ' ' + cls : ''}" style="--gc:${x.col}"><i class="gcArt" style="background-image:url('img/gear/items/${x.art}.webp')${f ? `;filter:${f}` : ''}"></i><em>${x.rar}</em>${lv ? `<b>Lv${lv}</b>` : ''}${st ? `<i class="gcStar" aria-label="☆${st}">${'★'.repeat(st)}</i>` : ''}</i>`;
 }
 const stIcon = (id, cls) => `<i class="gcIc rST${cls ? ' ' + cls : ''}"><i class="gcArt st" style="background-image:url('img/stadium_thumbs/${id}.jpg')"></i><em>球場</em></i>`;
-let el = null, busy = false, onClose = null, view = 'main', toast = '';
+let el = null, busy = false, onClose = null, view = 'main', toast = '', toastT = 0;   // 12/1 toastT: 開いた時の知らせ(ログイン・毎週の課題の券)は 8 秒のあいだ 描き直しても消さない(予定表を読み終えた描き直しで すぐ消えていた)
 function root() {
   if (el) return el;
   el = document.createElement('div'); el.id = 'gcScreen'; el.className = 'gcScreen hide';
@@ -305,7 +305,7 @@ export function open(opt = {}) {
   root(); onClose = opt.onClose || null; view = 'main';
   try { GP.hook(el); GS.preload(); } catch (e) { /* */ }
   try { Ev.refresh().then((ok) => { if (ok && isOpen() && !gx) render(); });   /* 11/30 深夜 演出の途中は描き直さない */ } catch (e) { /* */ }
-  const lg = login(); toast = lg.join('\n');
+  const lg = login(); toast = lg.join('\n'); toastT = Date.now();
   const got = settleOwed();
   el.classList.remove('hide'); render();
   if (got.length) showResults(got, '前の購入の分を引きました');
@@ -369,10 +369,10 @@ function render() {
     <h2 class="gcH">付けている道具 <small>集めた ${owned} / ${ITEMS.length}</small></h2>
     ${slotsHtml(S)}
     <p class="gcNote">同じ道具が出ると Lv が上がります(Lv${LV_MAX} まで。その後は天井の点と、被った数で ☆1〜☆${STAR_MAX} が付きます。☆ は見た目だけで、能力は上がりません)。道具の点は 能力に足して効き、上限は 1 つあたり +${RAR.SSR.max} です。道具の差は小さく、打球の読みと捕り方(腕前)が一番効きます。</p>
-    <p class="gcNote">${sto ? 'BP は遊んでたまるほか、ショップで買えます(有償の BP は購入から 180 日で消え、払い戻しはできません。引く時は遊んでためた BP から先に使います)。券・メダルは遊んでたまる物だけです。' : 'BP・券・メダルは遊んでたまる物だけです(お金では買えません)。'}全部そろえても特別な物はもらえません。</p>
+    <p class="gcNote">${sto ? 'BP は遊んでたまるほか、ショップで買えます(有償の BP は購入から 180 日で消え、払い戻しはできません。引く時は遊んでためた BP から先に使います)。券・メダルは遊んでたまる物だけです。' : 'BP・券・メダルは遊んでたまる物だけです(お金では買えません)。'}集めた数の節目でもらえるのは 見た目(称号・カードの枠)だけで、道具・BP・券はもらえません。</p>
     <div class="gcRes hide"></div>
   </div>`;
-  toast = '';
+  if (Date.now() - toastT > 8000) toast = '';
   GP.afterRender(el, view);   // 12/1 半額・ステップアップ・今日のピックアップ・図鑑(gachaplus.js)
 }
 // 12/1 有償の BP の残りと 消える日(一番早い物)

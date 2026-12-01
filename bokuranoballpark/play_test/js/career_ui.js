@@ -180,10 +180,7 @@ export class CareerUI {
         <div class="cNote">肩: 送球の速さ・正確さ / 守備: 一歩目・走る速さ・グラブの届く幅・飛び込み。段が上がるほど動きが良くなります</div></div>
       ${this.growHtml()}
       ${this.gearHtml()}
-      <div class="cPanel cLight"><div class="cRibbon">通算成績</div>${this.table([
-        ['試合', `${T.games}<small> (高校 ${D.stageGames[0]} ・ 社会人 ${D.stageGames[1]} ・ プロ ${D.stageGames[2]})</small>`],
-        ['刺殺', T.po], ['補殺', T.a], ['失策', T.e], ['守備機会', T.po + T.a + T.e], ['守備率', K.fpctText(T.po, T.a, T.e)],
-        ['UZR', K.uzrText(T.uzr), T.uzr >= 0 ? 'pos' : 'neg'], ...(T.games ? [['UZR/150', K.uzr150Text(K.uzr150All(D)), K.uzr150All(D) >= 0 ? 'pos' : 'neg']] : [])])}${this.recent()}${T.games ? '<button class="cBtn cRecBtn" data-act="rec">守った記録</button>' : ''}</div>
+      <div class="cPanel cLight"><div class="cRibbon">通算成績</div>${this.statSide(D, T)}${this.recent()}${T.games ? '<button class="cBtn cRecBtn" data-act="rec">守った記録</button>' : ''}</div>
       ${fin}
       ${D.done ? '' : `<div class="cPanel cDark cPick"><div class="cPickHead">守る所</div><div class="cPosBtns">${POS7.map((p) => `<button data-pos="${p}" class="${p === D.pos ? 'on' : ''}" aria-label="${esc(K.POS_NAME[p])}">${POS_SHORT[p]}</button>`).join('')}</div>
         <div class="cNote">どこを守っても、その位置の普通の野手と比べて UZR を出します。替えても能力・通算成績・段はそのまま(位置ごとの成績は選手カードに)。</div></div>
@@ -197,6 +194,17 @@ export class CareerUI {
     if (!P) return '';
     const marks = [0, 1, 2].map((i) => { const v = P.last3[P.last3.length - 3 + i]; return v === undefined ? '<i class="pm">-</i>' : v ? '<i class="pm ok">○</i>' : '<i class="pm ng">×</i>'; }).join('');
     return `<small class="cProg">直近 3 試合 ${marks} ・ ${P.played}/${P.min} 試合 ・ 昇格まで 最短 あと ${P.left} 試合</small>`;
+  }
+  // 12/1 持ち主「成績ですけど UZR 横に見れるようにして」(守備のキャリア): 通算成績を横の表にし、段ごとの行で UZR を刺殺・補殺・失策の横に並べる
+  statSide(D, T) {
+    const K = this.K, ST = Array.isArray(D.stageTot) ? D.stageTot : [];
+    const u = (v) => `<td class="${v >= 0 ? 'pos' : 'neg'}">${K.uzrText(v)}</td>`;
+    const row = (nm, S, cls) => `<tr class="${cls || ''}"><th>${nm}</th><td>${S.games || 0}</td><td>${S.po || 0}</td><td>${S.a || 0}</td><td>${S.e || 0}</td><td>${K.fpctText(S.po || 0, S.a || 0, S.e || 0)}</td>${u(S.uzr || 0)}</tr>`;
+    const names = ['高校', '社会人', 'プロ'];
+    const rows = names.map((n, i) => (ST[i] && ST[i].games ? row(n, ST[i]) : '')).join('');
+    const u150 = T.games ? K.uzr150All(D) : null;
+    return `<div class="cStatSide"><table class="pcTable cStatT"><tr><th></th><th>試合</th><th>刺殺</th><th>補殺</th><th>失策</th><th>守備率</th><th>UZR</th></tr>${rows}${row('通算', T, 'cStatTot')}</table>`
+      + (u150 != null ? `<div class="cStatU150">UZR/150 <b class="${u150 >= 0 ? 'pos' : 'neg'}">${K.uzr150Text(u150)}</b> ・ 守備機会 ${T.po + T.a + T.e}</div>` : '') + '</div>';
   }
   recent() {
     const H = this.C.data.hist.slice(-5).reverse(); if (!H.length) return '';
