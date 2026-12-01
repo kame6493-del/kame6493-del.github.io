@@ -15,6 +15,9 @@
 import * as Pt from './points.js?v=1130a';
 import * as Ev from './events.js?v=1130a';
 import { STADIUMS } from './stadiums.js';
+import * as G3 from './gacha3d.js?v=1201a';    // 12/1 3D の演出(夜の球場・打球・一人称のグラブで捕る・光の柱・花火・総立ち)。使えない端末は下の 2D
+import * as GS from './gachasfx.js?v=1201a';   // 12/1 ガチャの音(効果音ラボ。audio/manifest.json の gacha)
+import * as GP from './gachaplus.js?v=1201a';  // 12/1 毎日最初の 1 回は半額・ステップアップ・今日のピックアップ・図鑑・10 回のシェア
 
 const KEY = 'r4walk.gear.v1';
 export const SLOTS = {
@@ -109,11 +112,16 @@ function rarTable() {
   return { ST: st ? ST_P : 0, SSR: RAR.SSR.p, SR: RAR.SR.p, R: RAR.R.p, N: RAR.N.p - (st ? ST_P : 0) };
 }
 // レア度の中の 1 つずつ(ピックアップの分を先に取る)
+// 12/1 イベントのピックアップ + 今日のピックアップ(gachaplus.js)。先の物から割合を取り、残りを等分(レア度ごとの確率は変えない)
 function within(r) {
-  const L = inRar(r), pk = Ev.pickup(), out = {};
-  const ids = pk ? pk.ids.filter((id) => BY_ID[id] && BY_ID[id].rar === r) : [];
-  const share = ids.length ? pk.share : 0;
-  for (const x of L) out[x.id] = ids.includes(x.id) ? share / ids.length : (1 - share) / (L.length - ids.length);
+  const L = inRar(r), out = {}, fixed = {}; let rest = 1;
+  for (const pk of GP.pickups(Ev.pickup())) {
+    const ids = pk.ids.filter((id) => BY_ID[id] && BY_ID[id].rar === r && !(id in fixed)); if (!ids.length) continue;
+    const sh = Math.min(pk.share, rest); for (const id of ids) fixed[id] = sh / ids.length; rest -= sh;
+  }
+  const others = L.filter((x) => !(x.id in fixed));
+  for (const x of L) out[x.id] = x.id in fixed ? fixed[x.id] : rest / others.length;
+  if (!others.length) { const t = Object.values(out).reduce((a, b) => a + b, 0) || 1; for (const k in out) out[k] /= t; }
   return out;
 }
 export function rateTable() {
@@ -157,6 +165,8 @@ function draw1(sure) {
   const rr = r === 'ST' ? 'N' : r;
   return BY_ID[pickKey(within(rr))];
 }
+// 12/1 ステップアップの確定の枠(gachaplus.js の STEPS)。tbl は { SR: 0.8, SSR: 0.2 } など
+function drawSure(tbl) { return BY_ID[pickKey(within(pickKey(tbl)))]; }
 function gain(S, x) {
   const o = S.own[x.id]; let kind = 'new', pt = 0;
   if (!o) S.own[x.id] = { lv: 1, n: 1, t: Date.now() };
@@ -169,14 +179,16 @@ function gain(S, x) {
 function gainSt(S, id) { addWon(id); return { st: id, rar: 'ST', kind: 'new' }; }
 // n 回引く。src: 'bp'(BP を使う) | 'free'(1 回の券) | 'ten'(10 回の券)
 export function pull(n, src) {
-  const S = load(), out = [];
+  const S = load(), out = []; let step = null;
   if (src === 'free') { if (S.free < n) return null; S.free -= n; }
   else if (src === 'ten') { if (S.ten < 1) return null; S.ten -= 1; n = 10; }
-  else if (src === 'bp') { if (!Pt.spend(n >= 10 ? Pt.COST10 : Pt.COST1 * n)) return null; }
+  else if (src === 'bp') { const half = n === 1 && GP.halfOk(); if (!Pt.spend(n >= 10 ? Pt.COST10 : half ? GP.HALF : Pt.COST1 * n)) return null; if (half) GP.useHalf(); }   // 12/1 毎日最初の 1 回は半額
+  else if (src === 'step') { step = GP.stepNow(); if (!Pt.spend(step.cost)) return null; n = 10; GP.stepAdvance(); }   // 12/1 ステップアップ 10 回
   else return null;
   const medal = stPool().length > 0;
   for (let i = 0; i < n; i++) {
-    const x = draw1(n >= 10 && i === n - 1);
+    const sure = step ? GP.stepSure(step, i) : null;
+    const x = sure ? drawSure(sure) : draw1(!step && n >= 10 && i === n - 1);
     out.push(x && x.st ? gainSt(S, x.st) : gain(S, x));
     S.pt += 1; S.pulls++; if (medal) S.stm += 1;
   }
@@ -244,6 +256,7 @@ export function login() {
 }
 export function open(opt = {}) {
   root(); onClose = opt.onClose || null; view = 'main';
+  try { GP.hook(el); GS.preload(); } catch (e) { /* */ }
   try { Ev.refresh().then((ok) => { if (ok && isOpen() && !gx) render(); });   /* 11/30 深夜 演出の途中は描き直さない */ } catch (e) { /* */ }
   const lg = login(); toast = lg.join('\n');
   const got = settleOwed();
@@ -251,7 +264,7 @@ export function open(opt = {}) {
   if (got.length) showResults(got, '前の購入の分を引きました');
   try { window.__app && window.__app.setOverlay && window.__app.setOverlay(true); } catch (e) { /* */ }
 }
-export function close() { if (!el) return; gxClear(); el.classList.add('hide'); el.innerHTML = ''; const f = onClose; onClose = null; if (f) try { f(); } catch (e) { /* */ } }
+export function close() { if (!el) return; gxClear(); try { G3.dispose(); } catch (e) { /* */ } el.classList.add('hide'); el.innerHTML = ''; const f = onClose; onClose = null; if (f) try { f(); } catch (e) { /* */ } }
 export const isOpen = () => !!el && !el.classList.contains('hide');
 function slotsHtml(S) {
   const B = bonus(S);
@@ -277,7 +290,7 @@ function missionsHtml() {
 }
 function render() {
   if (!el) return;
-  if (view === 'rates') { el.innerHTML = ratesHtml(); return; }
+  if (view === 'rates') { el.innerHTML = ratesHtml(); GP.afterRender(el, view); return; }
   if (view.startsWith('slot:')) { el.innerHTML = slotPick(view.slice(5), load()); return; }
   if (view === 'pity') { el.innerHTML = pityHtml(load()); return; }
   if (view === 'stx') { el.innerHTML = stxHtml(load()); return; }
@@ -306,6 +319,7 @@ function render() {
     <div class="gcRes hide"></div>
   </div>`;
   toast = '';
+  GP.afterRender(el, view);   // 12/1 半額・ステップアップ・今日のピックアップ・図鑑(gachaplus.js)
 }
 function ratesHtml() {
   const { one, ten, T } = rateTable(), pool = stPool();
@@ -399,14 +413,18 @@ function showResults(res, head) {
     <div class="gxScene hide"></div>
     <button class="gcSkip" data-act="skip">飛ばす</button>`;
   gxSound((s) => s.crowdEvent && s.crowdEvent('prepitch'));   // 客席が静まる
+  // 12/1 3D の演出(gacha3d.js): 照明が落ちる → 打球 → グラブで捕る → 柱・花火。色の段(steps)と結果は上と同じ物を渡す。使えなければ下の 2D
+  GS.unlock();
+  try { if (G3.can() && G3.play({ box, steps, top, many, onTier: (t, k, silent) => gxTier(t, !silent, k), onBurst: gxBurst })) return; } catch (e) { console.warn('gacha3d', e); }
+  GS.fx.charge(many);
   const base = 850, step = 430;
-  steps.slice(1).forEach((t, k) => gxLater(base + k * step, () => gxTier(t, true)));
+  steps.slice(1).forEach((t, k) => gxLater(base + k * step, () => gxTier(t, true, k + 1)));
   gxLater(base + (steps.length - 1) * step + 300, gxBurst);
 }
-function gxTier(t, up) {
+function gxTier(t, up, k) {
   const box = gxBox(); if (!box) return;
   box.className = box.className.replace(/\bg(N|R|SR|SSR|ST)\b/, 'g' + t);
-  if (up) { box.classList.remove('up'); void box.offsetWidth; box.classList.add('up'); gxSound((s) => s.sfx && s.sfx('mitt', { gain: 0.9 })); }
+  if (up) { box.classList.remove('up'); void box.offsetWidth; box.classList.add('up'); GS.fx.promo(k || 0); }   // 12/1 昇格の「キュイン」
 }
 function gxBurst() {
   const box = gxBox(); if (!box || !gx || gx.phase !== 'charge') return;
@@ -414,14 +432,11 @@ function gxBurst() {
   gx.phase = 'deal'; gxTier(gx.top, false);
   const t = gx.top, ti = GX_ORD.indexOf(t);
   box.classList.remove('up'); box.classList.add('burst'); if (ti >= 3) box.classList.add('shk');
-  const fx = box.querySelector('.gxFx');
-  if (fx) fx.innerHTML = ti >= 2 ? gxConfetti([0, 0, 24, 48, 72][ti], t) + gxSparks([0, 0, 12, 22, 30][ti], t) : '';
-  gxSound((s) => {
-    if (s.sfx) s.sfx(ti >= 2 ? 'bat_barrel' : 'bat_solid', { gain: 0.9 });
-    if (t === 'ST' && s.celebrate) s.celebrate(1, true);
-    else if (s.crowdEvent) s.crowdEvent(ti >= 3 ? 'fine' : ti === 2 ? 'out' : 'contact', ti >= 3 ? 1 : 0.7);
-  });
-  gxLater(ti >= 2 ? 900 : 380, gxDeal);
+  const fx = box.querySelector('.gxFx'), g3 = box.classList.contains('g3');   // 12/1 3D の時は紙吹雪・花火を 3D の粒で出す
+  if (fx) fx.innerHTML = ti >= 2 && !g3 ? gxConfetti([0, 0, 24, 48, 72][ti], t) + gxSparks([0, 0, 12, 22, 30][ti], t) : '';
+  GS.fx.burst(t);   // 12/1 はじける音(SSR・球場はファンファーレ)
+  gxSound((s) => { if (ti >= 3 && s.crowdEvent) s.crowdEvent('fine', 1); });
+  gxLater(ti >= 2 ? (g3 ? 1150 : 900) : (g3 ? 650 : 380), gxDeal);
 }
 function gxDeal() {
   const box = gxBox(); if (!box || !gx || gx.phase === 'pick') return;
@@ -435,7 +450,7 @@ function gxFlip(i) {
   gx.open[i] = true; c.classList.add('open');
   const r = gx.res[i], t = gxTierOf(r);
   if (t === 'SSR' || t === 'ST') { box.classList.remove('shk2'); void box.offsetWidth; box.classList.add('shk2'); }
-  gxSound((s) => { if (!s.sfx) return; if (t === 'SSR') { s.sfx('bat_barrel', { gain: 0.9 }); if (s.crowdEvent) s.crowdEvent('fine', 0.7); } else s.sfx(t === 'SR' ? 'mitt' : 'glove', { gain: t === 'SR' ? 0.9 : 0.5 }); });
+  GS.fx.flip(t); if (!r.st && r.kind === 'new' && (!gx.q || GX_ORD.indexOf(t) >= 2)) GS.fx.newItem();   // 12/1 めくる音・NEW の音
   if (t === 'ST') gxLater(500, () => gxScene(r));
   gxDone();
   return true;
@@ -448,11 +463,12 @@ function gxScene(r) {
     <h3>球場が当たった!</h3><div class="gxSFrame"><i class="gxSImg" style="background-image:url('img/stadium_thumbs/${esc(r.st)}.jpg')"></i></div>
     <b class="gxSName">${esc(stName(r.st))}</b><small>この球場で遊べるようになりました ・ 押して次へ</small>`;
   sc.classList.remove('hide');
-  gxSound((s) => s.celebrate && s.celebrate(1, true));
+  GS.fx.stadium(); try { G3.stadium(sc, r.st); } catch (e) { /* 2D のまま */ }   // 12/1 球場の札が 3D で回って現れる
   gxLater(4200, gxSceneEnd);
 }
 function gxSceneEnd() {
   const box = gxBox(); if (!box || !gx || !gx.scene) return;
+  try { G3.stadiumEnd(); } catch (e) { /* */ }
   const sc = box.querySelector('.gxScene'); if (sc) { sc.classList.add('hide'); sc.innerHTML = ''; }
   gx.scene = false;
   if (gx.q) gxLater(200, gxNext);
@@ -473,9 +489,11 @@ function gxDone() {
   const box = gxBox(); if (!box || !gx || gx.open.some((o) => !o)) return;
   const s = box.querySelector('.gxSum'); if (s && !s.innerHTML) s.innerHTML = gxSumHtml(gx.res);
   box.classList.add('done');
+  if (!gx.dn) { gx.dn = 1; GS.fx.jingle(gx.top); try { GP.onDone(box, gx.res); } catch (e) { /* */ } }   // 12/1 結果のジングル・10 回はシェアのボタン
 }
 function gxSkip() {
   const box = gxBox(); if (!box) return;
+  try { G3.stop(); } catch (e) { /* */ }   // 12/1 3D を外して一覧へ
   if (!gx) { box.classList.add('skip'); return; }
   for (const t of gx.tm) clearTimeout(t); gx.tm = []; gx.q = null;
   gx.phase = 'pick'; gx.scene = false; gxTier(gx.top, false);
@@ -491,7 +509,7 @@ function gxTap(e) {
   const box = gxBox(); if (!box || !box.contains(e.target)) return false;
   if (gx.scene) { gxSceneEnd(); return true; }
   if (e.target.closest('[data-act]')) return false;
-  if (gx.phase === 'charge') { gxBurst(); return true; }
+  if (gx.phase === 'charge') { if (!G3.ff()) gxBurst(); return true; }   // 12/1 3D の時は捕る所まで進める
   if (gx.phase === 'deal') { gxDeal(); return true; }
   const c = e.target.closest('.gxCard');
   if (c && gx.phase === 'pick') { gxFlip(+c.dataset.gx); return true; }
@@ -499,7 +517,8 @@ function gxTap(e) {
 }
 function doPull(kind) {
   if (busy) return;
-  const r = kind === 'bp1' ? pull(1, 'bp') : kind === 'bp10' ? pull(10, 'bp') : kind === 'ten' ? pull(10, 'ten') : kind === 'free10' ? pull(10, 'free') : pull(1, 'free');
+  GS.unlock();
+  const r = kind === 'step' ? pull(10, 'step') : kind === 'bp1' ? pull(1, 'bp') : kind === 'bp10' ? pull(10, 'bp') : kind === 'ten' ? pull(10, 'ten') : kind === 'free10' ? pull(10, 'free') : pull(1, 'free');
   render(); if (r && r.length) showResults(r);
 }
 function onClick(e) {
@@ -514,7 +533,7 @@ function onClick(e) {
   if (a.startsWith('evshop:')) { view = a; return render(); }
   if (a === 'skip') return gxSkip();
   if (a === 'flipall') return gxFlipAll();
-  if (a === 'resok') { gxClear(); const box = el.querySelector('.gcRes'); if (box) { box.className = 'gcRes hide'; box.innerHTML = ''; } return; }
+  if (a === 'resok') { gxClear(); try { G3.stop(); } catch (e) { /* */ } const box = el.querySelector('.gcRes'); if (box) { box.className = 'gcRes hide'; box.innerHTML = ''; } return; }
   if (b.dataset.pull) return doPull(b.dataset.pull);
   if (b.dataset.slot) { view = 'slot:' + b.dataset.slot; return render(); }
   if (b.dataset.eq != null) { const [s, id] = b.dataset.eq.split(':'); equip(s, id); view = 'main'; return render(); }
@@ -524,7 +543,8 @@ function onClick(e) {
 }
 window.addEventListener('keydown', (e) => { if (isOpen() && e.key === 'Escape' && gx && gx.open.some((x) => !x)) { e.stopPropagation(); gxSkip(); return; } if (isOpen() && e.key === 'Escape') { e.stopPropagation(); close(); } }, true);
 try { Ev.refresh(); } catch (e) { /* */ }
-try { window.__bpGear = { open, close, isOpen, load, save, pull, exchange, exchangeSt, equip, grant, applyGift, login, settleOwed, bonus, bestTag, parseTag, rateTable, stPool, wonStadiums, ITEMS, BY_ID, SLOTS, RAR, iconHtml, bonusOf, PITY }; } catch (e) { /* */ }
+GP.bind({ load, ITEMS, BY_ID, SLOTS, SLOT_KEYS, RAR_KEYS, iconHtml, withinRar: within, Pt, Ev, stName, isBusy: () => busy });   // 12/1 gachaplus.js へ渡す
+try { window.__bpGear = { withinRar: within, pullStep: () => doPull('step'), open, close, isOpen, load, save, pull, exchange, exchangeSt, equip, grant, applyGift, login, settleOwed, bonus, bestTag, parseTag, rateTable, stPool, wonStadiums, ITEMS, BY_ID, SLOTS, RAR, iconHtml, bonusOf, PITY }; } catch (e) { /* */ }
 // 11/30 深夜 BP がどこからでも見える札(持ち主「所持ポイントがどこからでも見れるように」)と、タイトルのガチャのボタン(「ガチャボタン一つ足して」)。
 //   1 つの札で両方: タイトルが一番上に出ている時は「ガチャ BP 1,234」のボタン、ほかの画面(キャリア・ランキング・対戦・一時停止)では右上の小さな「BP 1,234」。
 //   守っている最中(画面の札が出ていない時 = __app.overlay が false)は出さない(プレーの邪魔をしない。一時停止の画面では出る)。ガチャの画面の中は見出しの BP を使う。

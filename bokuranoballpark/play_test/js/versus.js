@@ -21,6 +21,7 @@
 import { STADIUMS } from './stadiums.js';
 import * as Points from './points.js?v=1130a';
 import * as Ev from './events.js?v=1130a';
+import * as Ugc from './ugc_report.js?v=1201rp';   // 12/1 相手の名前の「通報する」「この人を隠す」(Apple 1.2)。隠した相手は「対戦相手」と出す
 
 const params = new URLSearchParams(location.search);
 const ROOT = 'bokura_vs/v1';
@@ -54,6 +55,8 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 残せなくても遊べる */ } },
 };
+export const OPP_HIDDEN = '対戦相手';   // 12/1 隠した相手の名前の代わり
+const UGC_WHAT = '対戦のランキングと結果で この人の名前を「対戦相手」と出します(球場の選手・チャットも隠します)。';
 const jstDay = (t) => { const d = new Date((t || Date.now()) + 9 * 3600000); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
 
 // ------------------------------------------------------------ 今日の球場(ここだけで決める。持ち主の答えで決め方を変える時はこの関数だけ直す)
@@ -412,7 +415,7 @@ class Versus {
     el.addEventListener('click', (e) => this.onClick(e));
     for (const ev of ['keydown', 'keyup', 'keypress']) el.addEventListener(ev, (e) => { if (e.target && e.target.tagName === 'INPUT') { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') this.saveName(); } });   // 11/30 夜 ユーザーネームの入力をゲームの操作に渡さない
     for (const ev of ['touchstart', 'mousedown']) el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
-    addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.isOpen() && (this.state === 'menu' || this.state === 'rank')) { e.stopPropagation(); this.close(); } }, true);
+    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Ugc.isOpen() && this.isOpen() && (this.state === 'menu' || this.state === 'rank')) { e.stopPropagation(); this.close(); } }, true);
   }
   bg(id) { return `<div class="carBg" style="--st:url('img/stadium_thumbs/${esc(id)}.jpg')"><i class="fwL"></i><i class="fwR"></i></div>`; }
   show(html) {
@@ -450,6 +453,7 @@ class Versus {
       <div class="cRow2"><button class="cBtn" data-a="rank">ランキング</button><button class="cBtn vsGray" data-a="reset">${this.confirmReset ? 'もう一度押すとリセット' : '戦績をリセット'}</button></div>
       ${this.confirmReset ? '<div class="vsWarn">勝ち・負け・引き分けとランキングの数が 0 になります<button type="button" data-a="resetno">やめる</button></div>' : ''}
       <div class="cPanel cDark vsTop"><div class="vsLab">勝ち越しランキング <small>上位 20 人</small></div><div class="vsTopIn"><div class="vsNote">読み込み中…</div></div><button type="button" class="vsTopMore" data-a="rank">全部見る ›</button></div>
+      ${Ugc.unhideLinkHtml()}
     </div>`);
     this.loadTop();
   }
@@ -461,15 +465,35 @@ class Versus {
       const j = await this.net.req('r', 'GET', undefined, '&orderBy="s"&limitToLast=20');
       rows = Object.entries(j || {}).map(([uid, e]) => ({ uid, ...e })).filter((e) => e && Number.isFinite(+e.s)).sort((a, b) => b.s - a.s || b.w - a.w || a.l - b.l).slice(0, 20);
     } catch (e) { why = e.code === 'denied' || e.status === 400 ? 'ランキングは準備中です' : 'つながりませんでした'; }
-    const el = box(); if (!el) return;
-    const me = this.net.uid();
+    if (!box()) return;
+    this._top = { rows, why };
+    this.paintTop();
+    Ugc.flush(this.ugcOpt()).catch(() => {});   // 12/1 送れなかった通報を送り直す(待たない)
+  }
+  paintTop() {
+    const el = this.state === 'menu' && this.el ? this.el.querySelector('.vsTopIn') : null; if (!el || !this._top) return;
+    const { rows, why } = this._top, me = this.net.uid();
     el.innerHTML = rows && rows.length ? `<table class="cRankT vsRankT"><tbody>${rows.map((e, k) => this.rankRow(e, k, me)).join('')}</tbody></table>`
       : `<div class="vsNote">${esc(why || 'まだだれもいません。最初の 1 勝で 1 位です')}</div>`;
   }
+  // 12/1 通報・隠す(js/ugc_report.js)。手元の試験のサーバーの時は そこへ送る
+  ugcOpt() { return this.net.local ? { db: this.net.db, auth: () => this.net.auth() } : {}; }
+  oppShown(uid, n) { return uid && uid !== 'bot' && Ugc.isHidden(uid) ? OPP_HIDDEN : n; }
+  ugcAfter() {   // 隠す・戻すの後に 今の画面を描き直す(ランキングは読み直さない)
+    if (this.state === 'menu' && this.el) { const u = this.el.querySelector('.ugcUnhide'), html = Ugc.unhideLinkHtml(); if (u) u.outerHTML = html || ''; else if (html) { const t = this.el.querySelector('.vsTop'); if (t) t.insertAdjacentHTML('afterend', html); } this.paintTop(); }
+    else if (this.state === 'rank') this.paintRank();
+    else if (this.state === 'result' && this.lastRes) { const r = this.lastRes; r._fxShown = true; if (this.m && this.m.opp && r.oppUid === this.m.opp.uid) this.m.opp.n = this.oppShown(r.oppUid, r.oppRaw || r.opp); this.renderResult(r); }
+  }
+  ugcActions(uid, name, x) {
+    Ugc.openActions({ uid, name, hiddenName: OPP_HIDDEN, k: 'vs', x, reasons: ['name', 'fake', 'other'], what: UGC_WHAT, onChange: () => this.ugcAfter(), ...this.ugcOpt() });
+  }
   // ランキングの 1 行。名前は着せ替えの枠・称号で彩る(見た目だけ)。累計 UZR と 1 試合あたり(g が無い古い行は「-」)
   rankRow(e, k, me) {
-    const L = cosLook(cosOf(e)), g = Number.isFinite(+e.g) ? +e.g : 0, uz = Number.isFinite(+e.uz) ? +e.uz : 0;
-    const nm = `<span class="vsNm ${L.cls}"${L.uni ? ` style="--uni:${L.uni.split(',')[0]}"` : ''}>${L.uni ? '<span class="vsUni"></span>' : ''}${esc(this.cleanOpp(e.n))}</span>${L.ttl ? `<em class="vsTtl">${esc(L.ttl)}</em>` : ''}`;
+    const g = Number.isFinite(+e.g) ? +e.g : 0, uz = Number.isFinite(+e.uz) ? +e.uz : 0;
+    // 12/1 自分以外の名前は押せる(通報する・この人を隠す)。隠した人は「対戦相手」で、枠・称号も出さない
+    const other = !!e.uid && e.uid !== me, hid = other && Ugc.isHidden(e.uid), L = hid ? cosLook({}) : cosLook(cosOf(e));
+    let nm = `<span class="vsNm ${L.cls}${hid ? ' ugcHid' : ''}"${L.uni ? ` style="--uni:${L.uni.split(',')[0]}"` : ''}>${L.uni ? '<span class="vsUni"></span>' : ''}${esc(hid ? OPP_HIDDEN : this.cleanOpp(e.n))}</span>${L.ttl ? `<em class="vsTtl">${esc(L.ttl)}</em>` : ''}`;
+    if (other) nm = `<button type="button" class="ugcName" data-ugcu="${esc(e.uid)}" data-ugcn="${esc(this.cleanOpp(e.n))}" aria-label="${esc(hid ? OPP_HIDDEN : this.cleanOpp(e.n))}: 通報する・隠す">${nm}</button>`;
     const uzc = g > 0 ? `<td class="uz ${uz > 0 ? 'pos' : uz < 0 ? 'neg' : ''}">${uzTxt(uz)}<small>${uzTxt(Math.round(uz / g))}/試合</small></td>` : '<td class="uz">-</td>';
     return `<tr class="${e.uid === me ? 'own' : ''}${L.paid ? ' paid' : ''}"><td class="n">${k + 1}</td><td class="pl">${nm}</td><td class="${e.s > 0 ? 'pos' : e.s < 0 ? 'neg' : ''}">${e.s > 0 ? '+' : ''}${+e.s}</td><td class="d">${+e.w}-${+e.l}-${+e.d}</td>${uzc}</tr>`;
   }
@@ -499,6 +523,9 @@ class Versus {
     if (b.dataset.rp != null) { this.showReplay(+b.dataset.rp); return; }
     if (b.dataset.a === 'rpagain') { this.showReplay(+b.dataset.k); return; }
     if (b.dataset.a === 'rpclose') { const x = this.el.querySelector('.vsRp'); if (x) x.remove(); return; }
+    if (b.dataset.ugcu) { this.ugcActions(b.dataset.ugcu, b.dataset.ugcn || '', 'r'); return; }   // 12/1 ランキングの名前
+    if (b.dataset.ugc === 'unhide') { Ugc.openUnhide(() => this.ugcAfter()); return; }
+    if (b.dataset.ugc === 'opp') { const r = this.lastRes; if (r && r.oppUid) this.ugcActions(r.oppUid, r.oppRaw || r.opp, r.mid || 'm'); return; }   // 12/1 結果の相手の名前
     if (b.dataset.pos) { this.rec.want = b.dataset.pos; LS.set(KEY, this.rec); this.el.querySelectorAll('.vsPos button').forEach((x) => x.classList.toggle('on', x === b)); return; }
     const a = b.dataset.a;
     if (a === 'back') { this.close(); return; }
@@ -647,7 +674,7 @@ class Versus {
     this.note('matched ' + mid);
     // 待ち行列の行はすぐ消さない(相手がこちらの m を読んで組めるように 6 秒残す。心拍は止まる)
     const q = this.q; this.q = null; if (q && q.uid) setTimeout(() => this.net.req(`q/${q.uid}`, 'DELETE').catch(() => {}), 6000);
-    this.begin({ mid, bot: false, me: me.uid, opp: { uid: pe.uid, n: this.cleanOpp(pe.n), p: pe.p, cos: cosOf(pe) }, pos: pickPos(mid, wa, wb), park: P });
+    this.begin({ mid, bot: false, me: me.uid, opp: { uid: pe.uid, n: this.oppShown(pe.uid, this.cleanOpp(pe.n)), raw: this.cleanOpp(pe.n), p: pe.p, cos: Ugc.isHidden(pe.uid) ? {} : cosOf(pe) }, pos: pickPos(mid, wa, wb), park: P });
   }
   cleanOpp(n) { try { const c = window.__online && window.__online.cleanName; if (c) return c(n); } catch (e) { /* */ } return String(n || '').replace(/[<>&"'`]/g, '').slice(0, 8) || '相手'; }
   startBot() {
@@ -712,7 +739,7 @@ class Versus {
       const k = rows.findIndex((e) => e.uid === M.opp.uid); if (k >= 0) rank = k + 1;
     }
     M.opp.rec = j ? { w: +j.w || 0, l: +j.l || 0, d: +j.d || 0, s: +j.s || 0, uz: Number.isFinite(+j.uz) ? +j.uz : null, g: +j.g || 0, rank } : null;
-    if (j && !Object.keys(M.opp.cos || {}).length) M.opp.cos = cosOf(j);   // 待ち行列に着せ替えが無かった時(ルールが出る前)はランキングの行から
+    if (j && !Object.keys(M.opp.cos || {}).length && !Ugc.isHidden(M.opp.uid)) M.opp.cos = cosOf(j);   // 待ち行列に着せ替えが無かった時(ルールが出る前)はランキングの行から
     this.note('opp rec ' + JSON.stringify(M.opp.rec));
     const el = this.introEl; if (!el || !el.classList.contains('show')) return;
     const O = M.opp.rec;
@@ -945,7 +972,7 @@ class Versus {
     try { const ui = this.ui; ui.playing(false); ui.board(null); } catch (e) { /* */ }
     this.hudHide();
     // 戦績・BP
-    const R = this.rec, res = { o, T, myC, opC, bot: M.bot, oppQuit, opp: M.opp.n, pos: M.pos, sec: Math.round((Date.now() - M.t0) / 100) / 10, agreed: null, rank: null };
+    const R = this.rec, res = { o, T, myC, opC, bot: M.bot, oppQuit, opp: M.opp.n, oppUid: M.bot ? null : M.opp.uid, oppRaw: M.opp.raw || M.opp.n, mid: M.mid, pos: M.pos, sec: Math.round((Date.now() - M.t0) / 100) / 10, agreed: null, rank: null };
     if (o === 'x') R.x = (R.x || 0) + 1; else if (M.bot) R['b' + o]++; else { R[o]++; R.uz = (R.uz || 0) + T.a; R.ug = (R.ug || 0) + 1; }
     R.hist.unshift({ o, a: T.a, b: T.b, bot: M.bot, pos: M.pos, t: Date.now() }); R.hist = R.hist.slice(0, 30);
     LS.set(KEY, R);
@@ -1152,7 +1179,7 @@ class Versus {
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet vsRes">
       <div class="vsBig ${r.o}${r._fxShown ? '' : ' fx'}">${big}</div>
       <div class="vsScore"><span>${uTxt(r.T.a)}</span><i>UZR</i><span>${uTxt(r.T.b)}</span></div>
-      <div class="vsWho"><b>あなた</b><span>${esc(POS_L[r.pos] || '')}${r.oppQuit ? ' ・ 相手が切断' : ''}</span><b>${esc(r.opp)}</b></div>
+      <div class="vsWho"><b>あなた</b><span>${esc(POS_L[r.pos] || '')}${r.oppQuit ? ' ・ 相手が切断' : ''}</span><b>${r.oppUid ? `<button type="button" class="ugcName" data-ugc="opp" aria-label="${esc(this.oppShown(r.oppUid, r.oppRaw || r.opp))}: 通報する・隠す">${esc(this.oppShown(r.oppUid, r.oppRaw || r.opp))}</button>` : esc(r.opp)}</b></div>
       <table class="vsTbl"><tbody>${rows.join('')}</tbody></table>
       ${bp}
       ${this.recLine()}
@@ -1174,11 +1201,18 @@ class Versus {
       rows = Object.entries(j || {}).map(([uid, e]) => ({ uid, ...e })).filter((e) => e && Number.isFinite(+e.s)).sort((a, b) => b.s - a.s || b.w - a.w || a.l - b.l).slice(0, 20);
     } catch (e) { why = e.code === 'denied' || e.status === 400 ? 'ランキングは準備中です' : 'つながりませんでした'; }
     if (this.state !== 'rank') return;
-    const me = this.net.uid(), R = this.rec;
+    this._rk = { head, rows, why };
+    this.paintRank();
+    Ugc.flush(this.ugcOpt()).catch(() => {});   // 12/1 送れなかった通報を送り直す(待たない)
+  }
+  paintRank() {
+    if (this.state !== 'rank' || !this._rk) return;
+    const { head, rows, why } = this._rk, me = this.net.uid(), R = this.rec, top = this.el ? this.el.scrollTop : 0;
     const body = rows && rows.length ? `<table class="cRankT vsRankT"><thead><tr><th>順位</th><th>名前</th><th>勝ち越し</th><th>勝-敗-分</th><th>累計UZR</th></tr></thead><tbody>${rows.map((e, k) => this.rankRow(e, k, me)).join('')}</tbody></table>`
       : `<div class="vsNote">${esc(why || 'まだだれもいません')}</div>`;
     const s = R.rk.w - R.rk.l;
-    this.show(head + body + `<div class="vsNote">あなた(ランキングの数): 勝ち越し ${s > 0 ? '+' : ''}${s}(${R.rk.w}-${R.rk.l}-${R.rk.d}) ・ 累計UZR ${uzTxt(R.uz || 0)}<br>2 人の結果がそろった対戦だけを数えます。名前の枠・称号はロッカーの着せ替え(見た目だけ)</div></div>`);
+    this.show(head + body + `<div class="vsNote">あなた(ランキングの数): 勝ち越し ${s > 0 ? '+' : ''}${s}(${R.rk.w}-${R.rk.l}-${R.rk.d}) ・ 累計UZR ${uzTxt(R.uz || 0)}<br>2 人の結果がそろった対戦だけを数えます。名前の枠・称号はロッカーの着せ替え(見た目だけ)。ほかの人の名前を押すと 通報・隠すができます</div>${Ugc.unhideLinkHtml()}</div>`);
+    if (this.el) this.el.scrollTop = top;
   }
 }
 

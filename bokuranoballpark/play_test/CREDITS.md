@@ -186,3 +186,26 @@
 - 頼み文(Styles): instrumental sports video game title theme, bright and uplifting night ballpark under stadium lights with fireworks, punchy brass section and sparkling synths, driving drums and bass, 120 BPM, major key, catchy hook, seamless loopable arrangement with no fade-out, no vocals(除く: vocals, singing, choir, rap, spoken word, fade out。歌詞は空、長さ 1:40、モデル v6)。
 - 落とした原本(99.6 秒の mp3)は site の外の bgm_src_1201\ に置いた。ゲームの音は、曲の頭(0.03 秒)から、頭と同じ打ちが来る 96.217 秒までを切り出し、終わりの余韻 0.3 秒を頭に重ねて、切れ目なく回るループ(96.2 秒)にした。大きさは -18 LUFS(48kHz・ステレオ・128kbps)。
 - タイトルとモード・球場を選ぶ画面の間だけ鳴らし、遊び始めたら 1.1 秒で消す。全体の音量と「音」の切り替えに従う。
+
+### 12/1 画面の作り直し(UI 一新)の字体と絵
+- fonts/ui_head.woff2: Dela Gothic One(SIL Open Font License 1.1)https://fonts.google.com/specimen/Dela+Gothic+One 。見出し・大きなボタン・大きな数字に使う。
+- fonts/ui_body.woff2: M PLUS Rounded 1c ExtraBold(SIL Open Font License 1.1)https://fonts.google.com/specimen/M+PLUS+Rounded+1c 。本文・小さなボタン・一覧に使う。
+- 2 つの字体は、ゲームで使う字(site の html/js/json/css/md にある字)と ASCII・かな全部・全角英数だけに絞って woff2 にした(fontTools。tools は site の外の ui_renew_1201	ools\subset_fonts.py)。許諾の文は fonts/OFL_ui.txt。
+- img/ui/ の絵(背景・ボタン・帯・札・枠・ガチャのバナー・カードの枠など): ChatGPT で作った絵(2026-12-01)を切り分けた(ui_renew_1201	ools\cut_parts.py)。元の絵は site の外の ui_renew_1201\gpt\。文字・ロゴは絵に入れず、字はゲームの側で重ねる。実在のゲーム・球団・選手・会社の名前やロゴはまねていない。
+
+### 12/1 ガチャの演出の音(js/gachasfx.js・audio/gacha/、manifest の "gacha")
+効果音ラボ(https://soundeffect-lab.info/ 利用規約 https://soundeffect-lab.info/agreement/ を 12/1 に確かめた: 商用・非商用とも無料、クレジット・報告不要、加工可、アプリへの操作音としての組み込み可。素材そのもの・音を聞かせるだけの物の再配布は禁止)。どれも頭の無音を切り、大きさを -16 LUFS ほどにそろえた。長い物は短くして終わりを消え入らせた。自作・合成の音は使っていない。
+- gx_lights: 「スポットライトが当たる」spotlight1(照明が落ちる「カチャン」)
+- gx_charge: 「ステータス上昇魔法2」magic-statusup2(ためる・高まる)
+- gx_roll: 「ドラムロール」drum-roll1(頭の 3.6 秒。10 回の時のため)
+- gx_promo: 「決定ボタンを押す20」decision20(昇格の「キュイン」。上がるたびに少し高く鳴らす)
+- gx_burst_n: 「シャキーン2」shakin2 / gx_burst_sr: 「シャキーン3」shakin3 / gx_sparkle: 「キラッ2」kira2(はじける・SR 以上をめくる)
+- gx_fanfare: 「ラッパのファンファーレ」trumpet1 / gx_shine: 「きらきら輝く4」shine4(頭の 3.6 秒) / gx_jajan: 「ジャジャーン」jajean1 / gx_cymbal: 「ロールの閉め」roll-finish1(頭の 3 秒)(SSR・球場)
+- gx_flip: 「カードをめくる」card-turn-over1 / gx_flip_hi: 「決定ボタンを押す37」decision37(SR をめくる)
+- gx_new: 「キラッ1」kira1(NEW)
+- gx_jingle: 「クイズ正解2」correct2 / gx_jingle_hi: 「レベルアップ」levelup1(結果のジングル。SR 以上が出た時は jingle_hi)
+- 打球・捕球・歓声は前から入っている音(audio/sfx/bat_barrel_2.mp3・audio/sfx/mitt_1.mp3・audio/amb/cheer_big_1.mp3。上の効果音ラボの節)。
+- ダウンロードした元の mp3 は ../_dl_gachasfx1201/(mp3 だけ)。確かめ用に全部を並べた shots/gacha3d_1201/sounds_check.mp3 は手元だけの物で、公開・配布しない。
+
+### 12/1 ガチャの 3D の演出(js/gacha3d.js)
+- グラブは今までの一人称のグラブ(models/fp_glove.glb、上の「人の形」の節のスキャンの模型)を写して使う。夜の球場・照明塔・観客・花火・紙吹雪・光の柱は three.js の形と粒をその場で作った物(新しい絵・模型の素材は使っていない)。球場の札の絵は今の img/stadium_thumbs/。

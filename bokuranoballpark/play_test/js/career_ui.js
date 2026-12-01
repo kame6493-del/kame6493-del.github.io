@@ -4,6 +4,7 @@
 import { STADIUM_NAMES } from './stadiums.js';
 import * as Gear from './gear.js?v=1130a';
 import * as Points from './points.js?v=1130a';   // 11/30 夜 BP   // 11/28 夜 道具ガチャ(キャリアの画面の「道具」・結果の画面の 1 行・ランキングの行の道具)
+import * as Ugc from './ugc_report.js?v=1201rp';   // 12/1 ほかの人の名前・自己紹介の「通報する」「この人を隠す」「隠した人を戻す」(Apple 1.2)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const $ = (id) => document.getElementById(id);
 const ICON = {
@@ -650,7 +651,7 @@ export class CareerUI {
       document.body.appendChild(el); this.rankEl = el;
       el.addEventListener('click', (e) => this.onRankClick(e));
       el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true }); el.addEventListener('mousedown', (e) => e.stopPropagation());
-      addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.rankEl && !this.rankEl.classList.contains('hide') && !(this.profEl && !this.profEl.classList.contains('hide'))) { e.stopPropagation(); this.closeRank(); } }, true);
+      addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Ugc.isOpen() && this.rankEl && !this.rankEl.classList.contains('hide') && !(this.profEl && !this.profEl.classList.contains('hide'))) { e.stopPropagation(); this.closeRank(); } }, true);
     }
     const ui = this.appUI; if (ui && this.hub.classList.contains('hide') && this.res.classList.contains('hide')) { ui.hideAll(); ui.app.setOverlay(true); }
     this.board = !board || board === 'pro5' ? this.defBoard() : board;   // 前の呼び方(pro5)は 今の段の表へ
@@ -659,6 +660,7 @@ export class CareerUI {
     if (this.board !== 'hof') this.loadRank(this.board);
   }
   closeRank() {
+    Ugc.close();
     this.rankEl.classList.add('hide');
     if (this.res.classList.contains('hide') && this.hub.classList.contains('hide')) this.openHub();
     else if (!this.hub.classList.contains('hide')) this.renderHub();
@@ -666,12 +668,14 @@ export class CareerUI {
   async loadRank(board) {
     const R = this.K.Rank, seq = (this._rseq = (this._rseq || 0) + 1);
     try { await R.flush(); } catch (e) { /* 送れなくても表は出す */ }
+    Ugc.flush().catch(() => {});   // 12/1 送れなかった通報を送り直す(待たない)
     let res; try { res = await R.top(board); } catch (e) { res = { rows: [], from: 'mine', why: 'error' }; }
     if (seq !== this._rseq || this.board !== board || this.rankEl.classList.contains('hide')) return;
     this.renderRank(res);
   }
   renderRank(res) {
     const K = this.K, R = K.Rank, b = this.board;
+    this._rres = res;   // 12/1 隠す・戻すの後に描き直す
     const SB = { season_hs: ['高校', '高校野球'], season_corp: ['社会人', '社会人野球'], season_pro: ['プロ', 'プロ野球'] };
     const tab = b === 'hof' ? 'hof' : R.posBoard(b) ? 'pos' : b;
     const tabs = [['season_hs', '高校'], ['season_corp', '社会人'], ['season_pro', 'プロ'], ['pos', '守備位置'], ['hof', '殿堂']]
@@ -697,9 +701,11 @@ export class CareerUI {
       const live = res.from === 'net' || res.from === 'cache';
       const rowH = (r, i) => {
         const v = R.sortVal(b, r), g = Number.isInteger(+r.games) && +r.games > 0 ? +r.games : 0, ranked = !r.local || live, n = ranked ? i + 1 : '-';
+        const hid = !r.own && !r.local && Ugc.isHidden(r.uid);
         const per = g ? ` ・ 1 試合 ${K.uzrText(v / g)}` : '';
         return `<tr class="${r.own ? 'own' : ''}${ranked && i < 3 ? ' top' + (i + 1) : ''}"><td class="n"><span>${n}</span></td>`
-          + `<td class="pl"><button type="button" class="cRkName" data-prof="${i}" aria-label="${esc(r.name)} の記録を見る"><i class="${r.own ? cosFr() : ''}">${esc(r.num)}</i><b>${esc(r.name)}</b>${r.own ? '<em>あなた</em>' : ''}${gearChip(r.gear)}</button>`
+          + (hid ? `<td class="pl"><span class="cRkName ugcHid" aria-label="隠した人"><i>${esc(r.num)}</i><b>${esc(Ugc.HIDDEN_NAME)}</b></span>`   // 12/1 隠した人: 名前を出さず、選手の記録も開かない
+            : `<td class="pl"><button type="button" class="cRkName" data-prof="${i}" aria-label="${esc(r.name)} の記録を見る"><i class="${r.own ? cosFr() : ''}">${esc(r.num)}</i><b>${esc(r.name)}</b>${r.own ? '<em>あなた</em>' : ''}${gearChip(r.gear)}</button>`)
           + `<small class="cRkSub">${g ? `${g} 試合` : ''}${per}</small></td>`
           + `<td class="ps">${esc(POS_SHORT[r.pos] || '')}</td><td class="u ${v >= 0 ? 'pos' : 'neg'}">${K.uzrText(v)}</td><td class="d">${esc(String(r.day || '').slice(5).replace('-', '/'))}</td></tr>`;
       };
@@ -711,6 +717,7 @@ export class CareerUI {
       <div class="cTabs n5">${tabs}</div>${sub}
       <div class="cPanel cLight cRankP"><div class="cRankHead"><i class="cRkArt" aria-hidden="true"></i><div class="cRankCap">${cap}<small>${esc(capS)}</small></div></div>${body}</div>
       ${tab === 'hof' ? '' : `<div class="cNote">${esc(ADJ_NOTE)}。送るのは 名前・背番号・守備位置・UZR・試合数・日付・能力・各段の UZR・付けている道具・ユニフォームと枠・自己紹介だけです。</div>`}
+      ${tab === 'hof' ? '' : Ugc.unhideLinkHtml()}
     </div>`;
   }
   onRankClick(e) {
@@ -718,7 +725,8 @@ export class CareerUI {
     e.stopPropagation();
     if (b.dataset.act === 'uzrq') { this.uzrHelp(); return; }
     if (b.dataset.act === 'close') { this.closeRank(); return; }
-    if (b.dataset.prof != null) { const r = (this._rows || [])[+b.dataset.prof]; if (r) this.openProf(r, this.board); return; }
+    if (b.dataset.ugc === 'unhide') { Ugc.openUnhide(() => this.renderRank(this._rres)); return; }
+    if (b.dataset.prof != null) { const r = (this._rows || [])[+b.dataset.prof]; if (r && !(!r.own && !r.local && Ugc.isHidden(r.uid))) this.openProf(r, this.board); return; }
     const t = b.dataset.tab, bd = b.dataset.board;
     const next = bd || (t === 'pos' ? 'pos_' + (this.C.data.pos || 'SS') : t || null);
     if (!next || next === this.board) return;
@@ -751,15 +759,24 @@ export class CareerUI {
       el.addEventListener('click', (e) => {
         const b = e.target.closest('button'); if (!b) return; e.stopPropagation();
         if (b.dataset.act === 'uzrq') this.uzrHelp(); else if (b.dataset.act === 'close') this.closeProf();
+        else if (b.dataset.ugc) this.profUgc(b.dataset.ugc);
       });
       el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true }); el.addEventListener('mousedown', (e) => e.stopPropagation());
-      addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.profEl && !this.profEl.classList.contains('hide')) { e.stopPropagation(); this.closeProf(); } }, true);
+      addEventListener('keydown', (e) => { if (e.code === 'Escape' && !Ugc.isOpen() && this.profEl && !this.profEl.classList.contains('hide')) { e.stopPropagation(); this.closeProf(); } }, true);
     }
     this._prof = { r, board, tries: 0 };
     this.renderProf();
     this.profEl.classList.remove('hide'); this.profEl.scrollTop = 0;
   }
-  closeProf() { if (this.profEl) this.profEl.classList.add('hide'); this._prof = null; }
+  closeProf() { Ugc.close(); if (this.profEl) this.profEl.classList.add('hide'); this._prof = null; }
+  // 12/1 選手の記録(ほかの人の時だけ)の「通報する」「この人を隠す」。隠したら記録を閉じて、ランキングの行を「(非表示)」に
+  canUgc(r) { return !!(r && !r.own && !r.local && typeof r.uid === 'string' && r.uid); }
+  profUgc(a) {
+    const P = this._prof; if (!P || !this.canUgc(P.r)) return;
+    const r = P.r, board = P.board, after = () => { this.closeProf(); if (this.rankEl && !this.rankEl.classList.contains('hide')) this.renderRank(this._rres); };
+    if (a === 'report') Ugc.openReport({ uid: r.uid, name: r.name, bio: typeof r.bio === 'string' ? r.bio : '', k: 'rank', x: board, onHide: after });
+    else if (a === 'hide') Ugc.confirmHide({ uid: r.uid, name: r.name, what: 'ランキングで この人の名前と自己紹介を出さなくします(球場の選手・チャット・対戦の名前も)。', onHide: after });
+  }
   renderProf() {
     const K = this.K, R = K.Rank, { r, board } = this._prof, P = this.profData(r, board);
     const cosCall = (fn, id) => { try { return id ? window.__bpCos[fn](id) : ''; } catch (e) { return ''; } };
@@ -790,6 +807,7 @@ export class CareerUI {
         </div>
       </div>
       <div class="cPanel cLight pfBio"><div class="cRibbon">自己紹介</div><p class="${P.bio ? '' : 'def'}">${esc(bio)}</p></div>
+      ${this.canUgc(r) ? '<div class="ugcAct"><button type="button" class="rp" data-ugc="report">通報する</button><button type="button" data-ugc="hide">この人を隠す</button></div>' : ''}
       <div class="cPanel cLight pcAbs pfAb"><div class="cRibbon">能力</div>${P.ab ? this.abRows(P.ab, null, null) : '<div class="cNote dk">この記録には 能力が残っていません(前の版で送られた記録)</div>'}</div>
       <div class="cPanel cDark pfSt"><div class="pcStatHead">各段の UZR</div><table class="pfStT"><tr><th></th><th>守備位置</th><th>UZR${Q}</th></tr>${stRows}</table><div class="cNote">${esc(ADJ_NOTE)}</div></div>
       <div class="cPanel cDark cGear pfGear"><div class="cGrowHead">付けている道具</div>${eqH ? `<div class="cGearRow${P.eq ? '' : ' one'}">${eqH}</div>` : ''}${gearNote}</div>

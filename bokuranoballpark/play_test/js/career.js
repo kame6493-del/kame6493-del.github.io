@@ -3,7 +3,7 @@
 // 守備の試合(defense.js)はそのまま使い、外から包む(begin・startPlay・onCatch・tagBase・tagRunner・evalPlay・makeBall・varietyBall・reachClass)。
 // defense.js に足したのは送球の 1 行(throwMod)だけ。画面は js/career_ui.js、見た目は career.css。
 // 進み具合は localStorage の r4walk.career.v1。
-import { CareerUI } from './career_ui.js?v=1130rk';
+import { CareerUI } from './career_ui.js?v=1201rp';
 import * as Rank from './ranking.js?v=1130rk';   // 11/30 夜 ランキングは UZR だけ(高校・社会人・プロ・守備位置)・選手の詳しい画面・自己紹介
 import * as Gear from './gear.js?v=1130a';
 import * as Points from './points.js?v=1130a';   // 11/30 夜 BP(遊んでたまるポイント。ガチャに使う)

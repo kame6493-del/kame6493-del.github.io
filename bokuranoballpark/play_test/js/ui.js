@@ -218,7 +218,7 @@ export class UI {
     document.querySelectorAll('#marks button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); this.sel.mark = b.dataset.v; this.app.store('r4walk.sel', this.sel); if (this.app.defense && this.app.defense.sel) this.app.defense.sel.mark = b.dataset.v; this.refresh(); }));
     $('credBtn').addEventListener('click', (e) => { e.stopPropagation(); this.credits(); });
     $('credBack').addEventListener('click', (e) => { e.stopPropagation(); $('credits').classList.add('hide'); });
-    for (const [id, key] of [['volAll', 'all'], ['volAmb', 'amb'], ['volVoice', 'voice'], ['volSong', 'song'], ['volCrowd', 'crowd'], ['volSfx', 'sfx']]) {
+    for (const [id, key] of [['volAll', 'all'], ['volAmb', 'amb'], ['volVoice', 'voice'], ['volSong', 'song'], ['volCrowd', 'crowd'], ['volSfx', 'sfx'], ['volBgm', 'bgm']]) {   // 12/1 BGM の棒(タイトルの BGM は js/titlebgm.js が r4walk.vol.bgm を見る)
       const v = app.load('r4walk.vol.' + key, null);
       if (v != null) $(id).value = v;
       $(id).addEventListener('input', () => { app.setVolume(key, $(id).value / 100); app.store('r4walk.vol.' + key, +$(id).value); });
