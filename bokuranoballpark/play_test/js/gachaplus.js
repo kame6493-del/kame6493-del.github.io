@@ -15,6 +15,9 @@
 // 確率・中身は全部「出る物と確率」に出す(ratesExtra)。見せかけの残り時間・期待だけさせる札は出さない。
 // 12/1 アプリ版は BP を買える(有償の BP)。半額・ステップアップは points.js の spend を通るので、有償の BP で引いても同じ扱い(無料の BP から先に使う)。
 // 保存は localStorage の r4walk.gacha.plus.v1(端末の中)。
+// 12/1 長く楽しめる釣り合い(docs/balance_1201.md): 図鑑に「節目」(集めた種類 10・25・50・75・100)。ごほうびは称号とカードの枠(js/cosmetics.js の comp zkN)だけ。
+//   ガチャの品・BP・券は付けない。☆(gear.js の限界突破の星)を図鑑の札に出す。次の新しい道具の回(日付と数)も出す。
+import COS, { ZK_STEPS, ZK_REWARD, CAT as COS_CAT } from './cosmetics.js';
 const KEY = 'r4walk.gacha.plus.v1';
 export const HALF = 50, DAILY_SHARE = 0.25;
 export const STEPS = [
@@ -64,7 +67,11 @@ export function zukan(S0) {
   const ssr = G.ITEMS.filter((x) => x.rar === 'SSR'), ssrGot = ssr.filter((x) => own(x.id)).length;
   const all = G.ITEMS.length, allGot = G.ITEMS.filter((x) => own(x.id)).length;
   const titles = bySlot.filter((b) => b.done).map((b) => b.title).concat(ssrGot === ssr.length ? [TITLES.SSR] : [], allGot === all ? [TITLES.all] : []);
-  return { bySlot, ssr: { got: ssrGot, n: ssr.length }, all: { got: allGot, n: all }, titles };
+  // 12/1 節目: 集めた種類の数(cosmetics.js の compDone と同じ数え方 = 持っている道具の数)
+  const kinds = Object.keys(S.own || {}).length;
+  const ms = ZK_REWARD ? ZK_STEPS.map((n) => ({ n, done: kinds >= n, rw: COS_CAT.filter((c) => c.comp === 'zk' + n) })) : [];
+  const stars = Object.values(S.own || {}).reduce((a, o) => a + (G.starOf ? G.starOf(o) : 0), 0);
+  return { bySlot, ssr: { got: ssrGot, n: ssr.length }, all: { got: allGot, n: all }, titles, kinds, ms, stars };
 }
 // ---------------------------------------------------------------- 画面(gear.js の render の後に足す)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -82,6 +89,8 @@ function panelHtml() {
   </div>`;
 }
 function nextHint(Z) {
+  const nm = Z.ms && Z.ms.find((m) => !m.done);   // 12/1 次の節目(枠・称号)
+  if (nm) return `次の節目 ${nm.n} 種まで あと ${nm.n - Z.kinds}(${nm.rw.map((c) => (c.kind === 'frame' ? '枠' : '称号') + '「' + c.name + '」').join('・')})`;
   const near = Z.bySlot.filter((b) => !b.done).sort((a, b) => (a.n - a.got) - (b.n - b.got))[0];
   return near ? `${near.name} 一式まで あと ${near.n - near.got}` : (Z.all.got === Z.all.n ? '全部そろいました' : '');
 }
@@ -116,20 +125,30 @@ function ratesExtra() {
     <h2 class="gcH">今日のピックアップ・半額</h2>
     <p class="gcNote">${dx ? `今日は「${esc(dx.name)}」。SSR が出た時、その中で この道具になる割合が ${Math.round(DAILY_SHARE * 100)}% です(上の表の数に入っています)。日付が変わると別の SSR に替わります。` : ''}
     毎日最初の 1 回(「1 回」のボタン)は ${HALF} BP です。中身と確率は ふだんの 1 回と同じです。</p>
-    <p class="gcNote">図鑑の称号は 名前だけです。そろえても道具や BP はもらえません。</p></div>`;
+    <p class="gcNote">図鑑の称号は 名前だけです。図鑑の節目(集めた種類の数)で もらえるのは 称号とカードの枠(見た目)だけです。道具・BP・券はもらえません。</p>
+    <p class="gcNote">☆(限界突破の星): Lv5 の道具が被ると ☆1〜☆5 が付き、札の縁が光ります。見た目だけで、能力は上がりません。</p></div>`;
 }
 // ---------------------------------------------------------------- 図鑑の画面(ガチャの画面の上に重ねる)
 function zukanHtml() {
   const S = G.load(), Z = zukan(S);
   return `<div class="gpZk"><div class="gcSheet">
     <div class="gcTop"><button class="gcBack" data-gp="zclose">戻る</button><h1>図鑑</h1><span class="gpZkN">${Z.all.got} / ${Z.all.n}</span></div>
+    ${msHtml(Z)}
     <div class="gpTitles">${Object.entries(TITLES).map(([k, n]) => { const on = Z.titles.includes(n); const b = Z.bySlot.find((x) => x.k === k);
       const left = b ? b.n - b.got : k === 'SSR' ? Z.ssr.n - Z.ssr.got : Z.all.n - Z.all.got;
       return `<span class="${on ? 'on' : ''}"><b>${esc(n)}</b><small>${on ? '手に入れた' : `${b ? esc(b.name) + ' 一式' : k === 'SSR' ? 'SSR 全部' : '全部'}まで あと ${left}`}</small></span>`; }).join('')}</div>
     ${Z.bySlot.map((b) => `<h2 class="gcH">${esc(b.name)} <small>${b.got} / ${b.n}${b.done ? ' ・ そろった' : ` ・ あと ${b.n - b.got}`}</small></h2>
       <div class="gpZkRar">${b.rar.map((r) => `<span class="r${r.r}">${r.r} ${r.got}/${r.n}</span>`).join('')}</div>
-      <div class="gpZkGrid">${G.ITEMS.filter((x) => x.slot === b.k).map((x) => S.own[x.id] ? `<i class="gpZkI" title="${esc(x.name)}">${G.iconHtml(x.id, S.own[x.id].lv, 'sm')}</i>` : `<i class="gpZkI no r${x.rar}"><em>${x.rar}</em></i>`).join('')}</div>`).join('')}
-    <p class="gcNote">称号は名前だけです(品は付きません)。まだ持っていない道具は形を伏せています。</p></div></div>`;
+      <div class="gpZkGrid">${G.ITEMS.filter((x) => x.slot === b.k).map((x) => S.own[x.id] ? `<i class="gpZkI" title="${esc(x.name)}">${G.iconHtml(x.id, S.own[x.id].lv, 'sm', G.starOf ? G.starOf(S.own[x.id]) : 0)}</i>` : `<i class="gpZkI no r${x.rar}"><em>${x.rar}</em></i>`).join('')}</div>`).join('')}
+    <p class="gcNote">一式の称号は名前だけです。節目の称号と枠は 選手カードで使えます(見た目だけ。道具・BP・券は付きません)。まだ持っていない道具は形を伏せています。</p></div></div>`;
+}
+// 12/1 図鑑の節目(集めた種類の数 → 称号・カードの枠)と ☆ の合計・次の新しい道具
+function msHtml(Z) {
+  const nw = G.nextWave ? G.nextWave() : null, d = nw ? new Date(nw.f) : null;
+  const rw = (m) => m.rw.map((c) => `<span class="gpRw ${c.kind}">${c.kind === 'frame' ? `<i class="lkSw frame ${COS.frameClass(c.id)}"></i>枠` : '称号'}「${esc(c.name)}」</span>`).join('');
+  return `${Z.ms.length ? `<div class="gpMs"><b>図鑑の節目 <small>集めた ${Z.kinds} 種</small></b>${Z.ms.map((m) => `<div class="gpMsR${m.done ? ' on' : ''}"><em>${m.n}</em><span>${rw(m)}</span><small>${m.done ? '手に入れた' : `あと ${m.n - Z.kinds}`}</small></div>`).join('')}
+    <small class="gpMsN">見た目だけのごほうびです(選手カードの枠と称号)。道具・BP・券はもらえません。</small></div>` : ''}
+    <div class="gpZkSub">${Z.stars ? `<span>☆ の合計 ${Z.stars}</span>` : ''}${d ? `<span>次の新しい道具: ${d.getMonth() + 1}/${d.getDate()} から ${nw.n} 種</span>` : ''}</div>`;
 }
 let hooked = null;
 export function hook(el) {

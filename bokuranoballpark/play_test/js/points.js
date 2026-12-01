@@ -11,6 +11,9 @@
 //   paid: [{ n: 残り, n0: 買った数, t: 買った時, exp: 消える時(t + 180 日), tid: 購入の記録, pid: 商品 }]
 //   180 日で消える(資金決済法の前払式支払手段。有効期限 6 か月以内は届け出が要らない)。消えた分は log に残す。
 //   使う時は 無料の BP から先に、足りない分を有償の BP の 消える日が早い物から。確率・中身・半額・ステップアップは どちらで払っても同じ。
+// 12/1 長く楽しめる釣り合い(docs/balance_1201.md): 毎週の課題を足した。ごほうびは BP ではなく 1 回の券(1 つ 1 枚・週 3 枚まで = BP なら 300 相当、無料の人の週の BP の 4% ほど)。
+//   毎日の課題は今のまま(1 つ 100 BP。もう 1 日の BP の 3 割なので、これ以上は足さない)。
+//   3 つ全部を終えた週を数え(wk.full)、4 週で称号「皆勤の守備職人」(js/cosmetics.js の comp 'wk4'。見た目だけ)。券は gear.js の login が受け取る(takeWeeklyGifts)。
 import * as Ev from './events.js?v=1130a';
 
 const KEY = 'r4walk.bp.v1';
@@ -19,12 +22,12 @@ export const LOGIN_BP = 50, MISSION_BP = 100, GAME_MAX = 200, SOFT_GAMES = 20;
 
 const dayKey = (t) => { const d = t ? new Date(t) : new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const today = () => dayKey();
-const fresh = () => ({ v: 1, bp: 0, total: 0, day: '', games: 0, login: '', mis: { day: '', list: [] }, evl: {}, log: [], paid: [] });
+const fresh = () => ({ v: 1, bp: 0, total: 0, day: '', games: 0, login: '', mis: { day: '', list: [] }, wk: { wk: '', list: [], gift: 0, full: 0 }, evl: {}, log: [], paid: [] });
 export const PAID_DAYS = 180;
 const DAY = 86400000;
 const okLot = (o) => o && typeof o === 'object' && Number.isFinite(+o.n) && Number.isFinite(+o.exp);
 export function load() {
-  try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') return expire({ ...fresh(), ...j, mis: j.mis || { day: '', list: [] }, evl: j.evl || {}, log: Array.isArray(j.log) ? j.log : [], paid: Array.isArray(j.paid) ? j.paid.filter(okLot) : [] }); } catch (e) { /* 新しく */ }
+  try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && typeof j === 'object') return expire({ ...fresh(), ...j, mis: j.mis || { day: '', list: [] }, wk: j.wk && typeof j.wk === 'object' ? { wk: '', list: [], gift: 0, full: 0, ...j.wk } : { wk: '', list: [], gift: 0, full: 0 }, evl: j.evl || {}, log: Array.isArray(j.log) ? j.log : [], paid: Array.isArray(j.paid) ? j.paid.filter(okLot) : [] }); } catch (e) { /* 新しく */ }
   return fresh();
 }
 export function save(S) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 残せなくても遊べる */ } try { window.dispatchEvent(new CustomEvent('bp:points')); } catch (e) { /* */ } }
@@ -89,6 +92,27 @@ function rollMissions(S) {
 }
 export function missions() { const S = load(); if (rollMissions(S)) save(S); return S.mis.list.map((m) => ({ ...m, ...MISSIONS.find((x) => x.id === m.id) })); }
 
+// ------------------------------------------------------------ 12/1 毎週の課題(月曜から日曜。週ごとに 3 つ。ごほうびは 1 回の券 1 枚ずつ)
+export const WEEKLY = [
+  { id: 'wg15', name: '今週 試合に 15 回出る', goal: 15, of: (g) => 1 },
+  { id: 'wfine5', name: '今週 ファインプレーを 5 つ', goal: 5, of: (g) => g.fine || 0 },
+  { id: 'wnoerr5', name: '今週 失策なしの試合を 5 つ', goal: 5, of: (g) => (g.e === 0 && (g.po + g.a) > 0 ? 1 : 0) },
+  { id: 'wuzr5', name: '今週 UZR プラスの試合を 5 つ', goal: 5, of: (g) => (g.uzr > 0 ? 1 : 0) },
+  { id: 'wdive3', name: '今週 飛び込んで 3 回捕る', goal: 3, of: (g) => g.dive || 0 },
+];
+export const WEEKLY_TIX = 1, WEEKLY_FULL_TITLE = 4;
+export const weekKey = (t) => { const d = t ? new Date(t) : new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d.getTime()); };
+function rollWeekly(S) {
+  const w = weekKey(); if (S.wk.wk === w && S.wk.list.length) return false;
+  const pool = WEEKLY.slice(), out = []; let h = hash('wk' + w);
+  while (out.length < 3 && pool.length) { const i = h % pool.length; out.push({ id: pool[i].id, p: 0, done: false }); pool.splice(i, 1); h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; }
+  S.wk = { ...S.wk, wk: w, list: out, fullDone: false }; return true;
+}
+export function weekly() { const S = load(); if (rollWeekly(S)) save(S); return { list: S.wk.list.map((m) => ({ ...m, ...WEEKLY.find((x) => x.id === m.id) })), full: S.wk.full || 0, gift: S.wk.gift || 0 }; }
+export const weeklyFull = () => load().wk.full || 0;
+// 受け取っていない券の数を返して 0 にする(gear.js の login が券を足す)
+export function takeWeeklyGifts() { const S = load(); const n = Math.max(0, Math.round(+S.wk.gift || 0)); if (!n) return 0; S.wk.gift = 0; save(S); return n; }
+
 // ------------------------------------------------------------ ログイン(1 日 1 回)。イベントのログインボーナスもここで配る
 // 返り: [{ bp, why, gift? }]。gift は gear.js が受け取る物(券・かけら・メダル)
 export function dailyLogin() {
@@ -128,8 +152,16 @@ export function earnGame(g) {
     m.p = Math.min(M.goal, m.p + M.of(g));
     if (m.p >= M.goal) { m.done = true; add(S, MISSION_BP * mul, '課題'); done.push({ name: M.name, bp: Math.round(MISSION_BP * mul) }); }
   }
+  // 12/1 毎週の課題(倍率は掛けない。券 1 枚)
+  rollWeekly(S);
+  for (const m of S.wk.list) {
+    if (m.done) continue; const M = WEEKLY.find((x) => x.id === m.id); if (!M) continue;
+    m.p = Math.min(M.goal, m.p + M.of(g));
+    if (m.p >= M.goal) { m.done = true; S.wk.gift = (S.wk.gift || 0) + WEEKLY_TIX; done.push({ name: M.name, bp: 0, tix: WEEKLY_TIX }); }
+  }
+  if (!S.wk.fullDone && S.wk.list.length && S.wk.list.every((m) => m.done)) { S.wk.fullDone = true; S.wk.full = (S.wk.full || 0) + 1; }
   save(S);
   return { bp: n, parts, soft, mul, mis: done };
 }
 
-try { window.__bpPoints = { load, balance, freeBalance, paidBalance, paidLots, addPaid, spend, missions, dailyLogin, earnGame, COST1, COST10, PAID_DAYS }; } catch (e) { /* */ }
+try { window.__bpPoints = { load, balance, freeBalance, paidBalance, paidLots, addPaid, spend, missions, weekly, weeklyFull, takeWeeklyGifts, weekKey, dailyLogin, earnGame, COST1, COST10, PAID_DAYS }; } catch (e) { /* */ }

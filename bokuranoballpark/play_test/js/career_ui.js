@@ -428,7 +428,7 @@ export class CareerUI {
     // 11/30 夜 BP(試合ごと)・課題・イベントのメダル
     let bpL = '';
     if (r.bp && r.bp.bp > 0) {
-      const mis = (r.bp.mis || []).map((m) => `課題「${esc(m.name)}」+${m.bp}`).join(' ・ ');
+      const mis = (r.bp.mis || []).map((m) => `課題「${esc(m.name)}」${m.tix ? `券 +${m.tix}` : '+' + m.bp}`).join(' ・ ');   // 12/1 毎週の課題は券
       const med = (r.medals || []).map((m) => `${esc(m.name)} +${m.n}`).join(' ・ ');
       bpL = `<div class="cGearLine bp"><span><b>+${r.bp.bp} BP</b>${r.bp.mul > 1 ? ` <small>(イベント ×${r.bp.mul})</small>` : ''}${r.bp.soft ? ' <small>(今日 20 試合を超えた分は半分)</small>' : ''}${mis ? `<br><small>${mis}</small>` : ''}${med ? `<br><small>${med}</small>` : ''}</span><button class="cGearLk" data-act="gacha">ガチャ ›</button></div>`;
     }

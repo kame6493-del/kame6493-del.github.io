@@ -296,7 +296,7 @@ const Coll = {
       ${shelf('ボール袋の球', 'i_bag', `${bn} / ${BALL_KINDS.length}`, `<div class="clRow">${bcells}</div><p class="clHint">ボールパークで過ごす中で、客席に飛んできた球を捕るとボール袋に入ります(球を捕った球場 ${STADIUMS.filter((s) => bag.some((x) => x.st === s.id)).length} / ${STADIUMS.length})</p>${rw('ball')}`)}
       ${shelf('殿堂の選手', 'i_crown', `${hn} / ${HOF_NEED}`, `<div class="clRow">${hcells}</div><p class="clHint">守備のキャリアのプロで 5 試合を終えた選手が、殿堂に残ります</p>${rw('hof')}`)}
       <div class="clFoot"><button class="lkTry" data-act="locker">ロッカーへ</button></div>
-      <p class="lkNote">ごほうびは見た目(枠と称号)だけで、ボール袋と殿堂だけに付きます。くじ引きや、買った物をそろえると何かが当たる仕組みはありません。</p></div>`;
+      <p class="lkNote">ごほうびは見た目(枠と称号)だけです。ボール袋・殿堂のほか、道具の図鑑の節目(集めた種類の数)・☆5・毎週の課題に付きます(ガチャの画面の「図鑑」で見られます)。道具・BP・券がもらえる仕組みはありません。</p></div>`;   // 12/1
     const sh = $('.bpSheet', this.el); if (sh) sh.scrollTop = sc;
   },
 };
