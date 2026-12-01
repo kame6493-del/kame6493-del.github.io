@@ -430,3 +430,5 @@
   .uiR #bpChip:not(.ttl){transform:scale(.8);transform-origin:top right}
   .uiR .carSheet .cTop h1.cLogo,.uiR .gcSheet .gcTop h1{max-width:calc(100% - 150px);font-size:clamp(15px,5vw,22px);letter-spacing:0;white-space:nowrap}
 }
+.uiR .vsNameBtn{white-space:nowrap;flex:0 0 auto;padding:0 12px}
+.uiR .vsName>b{flex:1 1 auto;min-width:0}
