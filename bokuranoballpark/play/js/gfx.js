@@ -480,7 +480,7 @@ export function createGfx({ renderer, scene, camera, sun, hemi, dome, touch, sho
   }
   // 12/1 ボールパークで過ごす・球場を歩くの軽量化(持ち主「重くてガクつくことあるのでそれ良い感じに軽量化してください」)。
   //   スマホの大きさ・CPU 4 倍遅くで 1 こま約 75 ms のうち、太陽の影の地図を描く処理が 4 割近く、ふつうに描く処理が 3 割だった。park(main.js が毎こま渡す)の間だけ:
-  //   (1) スマホは影の地図を 2 こまに 1 回描く。影の地図と、それを貼る時の行列は同じこまで一緒に作るので、影の位置はずれない(動く人の影が 1 こま遅れるだけ)
+  //   (1) 影の地図を 2 こまに 1 回描く(スマホ・PC とも)。影の地図と、それを貼る時の行列は同じこまで一緒に作るので、影の位置はずれない(動く人の影が 1 こま遅れるだけ)
   //   (2) 動かない小物(球場の模型・通路・売店の小物・歩く人。半径 2.5 m まで)の影は、カメラから SHD m より遠いと落とさない(スマホ 45 m・PC 90 m。2048 の影の地図では 1 画素が 17 cm で、遠くの小物の影はほぼ見えない)。
   //       選手・審判・観客(試合の人)は今までどおり全部の影を落とす
   //   (3) スマホの「普通」も、自動の段 3 と同じく小さい物を 150 m・屋内の物(壁の向こうの店の中)を 55〜140 m より遠くでは描かない(上の cullTick)
@@ -492,10 +492,9 @@ export function createGfx({ renderer, scene, camera, sun, hemi, dome, touch, sho
   function addShc(o, dyn) {
     const g = o.geometry; if (!g || !g.attributes || !g.attributes.position) return;
     if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere || !(g.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() <= 2.5)) return;
-    const d = Object.getOwnPropertyDescriptor(o, 'castShadow'); if (!d || !('value' in d)) return;
-    let want = d.value; const c = { o, x: 0, y: 0, z: 0, far: false, dyn };
+    if (!o.castShadow) return;   // 影を落とす物だけ(castShadow は値のまま触る。get/set に替えると three の毎こまの処理が遅くなった)
+    const c = { o, x: 0, y: 0, z: 0, far: false, dyn };
     _s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); c.x = _s.center.x; c.y = _s.center.y; c.z = _s.center.z;
-    Object.defineProperty(o, 'castShadow', { configurable: true, enumerable: true, get() { return want && !c.far; }, set(v) { want = v; } });
     shc.push(c);
   }
   function shScan() {   // 2 秒ごとに、後から足された物も見る(印 shcK を付けた物は 2 度は見ない)
@@ -507,11 +506,11 @@ export function createGfx({ renderer, scene, camera, sun, hemi, dome, touch, sho
   }
   function shadowTick() {
     const on = PARK_ON && park && sun.castShadow;
-    // (1) 影の地図を 2 こまに 1 回(スマホだけ)
-    if (on && touch) { sun.shadow.autoUpdate = false; if (++shN % 2 === 0 || !sun.shadow.map) sun.shadow.needsUpdate = true; }
+    // (1) 影の地図を 2 こまに 1 回
+    if (on) { sun.shadow.autoUpdate = false; if (++shN % 2 === 0 || !sun.shadow.map) sun.shadow.needsUpdate = true; }
     else if (!sun.shadow.autoUpdate) { sun.shadow.autoUpdate = true; sun.shadow.needsUpdate = true; }
     // (2) 遠くの小物の影(0.25 秒ごとに cullTick と同じ時に)
-    if (!on) { if (shFarOn) { for (const c of shc) c.far = false; shFarOn = false; } return; }
+    if (!on) { if (shFarOn) { for (const c of shc) shFar(c, false); shFarOn = false; } return; }
     const now = performance.now();
     if (now - shScanT > 2000) { shScanT = now; shScan(); }
     if (shFarOn && now - shT < 250) return;
@@ -519,8 +518,14 @@ export function createGfx({ renderer, scene, camera, sun, hemi, dome, touch, sho
     const p = camera.position, R2 = SHD * SHD;
     for (const c of shc) {
       if (c.dyn) { const g = c.o.geometry; if (g && g.boundingSphere) { _s.copy(g.boundingSphere).applyMatrix4(c.o.matrixWorld); c.x = _s.center.x; c.y = _s.center.y; c.z = _s.center.z; } }
-      const dx = c.x - p.x, dy = c.y - p.y, dz = c.z - p.z; c.far = dx * dx + dy * dy + dz * dz > R2;
+      const dx = c.x - p.x, dy = c.y - p.y, dz = c.z - p.z; shFar(c, dx * dx + dy * dy + dz * dz > R2);
     }
+  }
+  // 遠い間だけ castShadow を切る。戻す時は、遠い間にほかの所が castShadow を入れ直していなければ元へ(ほかの所が切った物はそのまま)
+  function shFar(c, far) {
+    if (far === c.far) return;
+    c.far = far;
+    if (far) { c.was = c.o.castShadow; c.o.castShadow = false; } else if (c.was && c.o.castShadow === false) c.o.castShadow = true;
   }
   // 小さい物を遠くで描かない(自動の時だけ。0.25 秒ごと)
   let cullT = 0, cullOn = false;
