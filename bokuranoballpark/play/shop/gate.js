@@ -11,6 +11,8 @@
   window.__ippomeOwned = owned;   // shop.js がストアの答えで書き直す(同じ物を見る)
   var ok = function (k) {
     if (!k || k === 'koshien') return true;
+    // 12/1 オンライン対戦の日替わりの球場は、ブラウザ版でもその対戦の間だけ開く(site の js/versus.js が sessionStorage の r4walk.vsGo に { t, id } を残す。3 分以内・その球場だけ)
+    try { var g = JSON.parse(sessionStorage.getItem('r4walk.vsGo') || 'null'); if (g && g.id === k && Date.now() - (g.t || 0) < 180000) return true; } catch (e) { /* なし */ }
     if (C.mode !== 'shop') return false;
     var o = window.__ippomeOwned || {};
     if (o.all || o[k]) return true;

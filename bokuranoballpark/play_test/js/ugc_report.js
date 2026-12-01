@@ -236,7 +236,7 @@ export function openReport(t) {
   const el = open(`<h3>通報する</h3>${whoLine(`<b>${esc(shownName)}</b>`)}<p>理由を選んでください。運営が確かめて、決まりを破っていれば名前や記録を消します。</p>`
     + `<div class="rs">${rs.map((r) => `<button type="button" data-r="${r.k}" aria-pressed="false">${esc(r.t)}</button>`).join('')}</div>`
     + `<div class="row"><button type="button" class="gray" data-a="cancel">やめる</button><button type="button" class="go" data-a="send" disabled>通報する</button></div><div class="msg" aria-live="polite"></div>`
-    + `<small>送るのは 相手の番号(乱数)・名前・${t.bio ? '自己紹介・' : ''}理由・時刻だけです。</small>`, async (b) => {
+    + `<small>送るのは相手の番号(乱数)・名前・${t.bio ? '自己紹介・' : ''}理由・時刻だけです。</small>`, async (b) => {
     if (b.dataset.r) {
       if (sent) return;
       pick = b.dataset.r;
@@ -264,7 +264,7 @@ export function confirmHide(t) {
   if (!t || !okUid(t.uid)) return;
   open(`<h3>この人を隠す</h3>${whoLine(`<b>${esc(t.name || '')}</b>`)}<p>${esc(t.what || 'この人の名前と自己紹介を出さなくします。')}この端末だけの設定で、相手には伝わりません。</p>`
     + `<div class="row"><button type="button" class="gray" data-a="cancel">やめる</button><button type="button" class="ok" data-a="yes">隠す</button></div>`
-    + '<small>戻すのは ランキングの下の「隠した人を戻す」か、一時停止の「ほかの人」からできます。</small>', (b) => {
+    + '<small>戻すのはランキングの下の「隠した人を戻す」か、一時停止の「ほかの人」からできます。</small>', (b) => {
     if (b.dataset.a === 'cancel') { close(); return; }
     if (b.dataset.a === 'yes') { hide(t.uid, t.name); close(); if (t.onHide) t.onHide(); }
   });
@@ -291,7 +291,7 @@ export function openUnhide(onChange) {
     const rows = L.map((h) => `<div><span>${esc(h.n || '名前を覚えていない人')}</span><button type="button" class="ok" data-u="${esc(h.uid)}">戻す</button></div>`).join('');
     return `<h3>隠した人</h3>${L.length ? `<div class="ls">${rows}</div>` : '<p>隠している人はいません。</p>'}`
       + `<div class="col">${L.length > 1 ? '<button type="button" class="ok" data-a="all">全員戻す</button>' : ''}<button type="button" class="gray" data-a="close">閉じる</button></div>`
-      + '<small>球場の選手・チャット・ランキング・オンライン対戦で 隠した人です(同じ一覧)。</small>';
+      + '<small>球場の選手・チャット・ランキング・オンライン対戦で隠した人です(同じ一覧)。</small>';
   };
   const el = open(draw(), (b) => {
     if (b.dataset.a === 'close') { close(); return; }
@@ -303,7 +303,7 @@ export function openUnhide(onChange) {
 // ランキングの画面の下に置く小さな「隠した人を戻す(n 人)」(隠した人がいる時だけ)
 export function unhideLinkHtml() {
   const n = hiddenSet().size;
-  return n ? `<button type="button" class="ugcUnhide" data-ugc="unhide">隠した人を戻す(${n} 人)</button>` : '';
+  return n ? `<button type="button" class="ugcUnhide" data-ugc="unhide">隠した人を戻す(${n}人)</button>` : '';
 }
 css();
 if (typeof window !== 'undefined') window.__ugc = { hiddenSet, isHidden, hide, unhide, unhideAll, hiddenList, send, flush, pending, openReport, openActions, openUnhide, confirmHide, close, isOpen, stats, REASONS, get box() { return box; } };

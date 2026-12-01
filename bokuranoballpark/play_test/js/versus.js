@@ -46,6 +46,7 @@ const CODE = {   // 1 球の結果の記号
 const codeT = (c, pos) => (c === 'D' && OFS.includes(pos) ? '補殺' : (CODE[c] || CODE.N).t);
 const ARM_OF = 0.45;   // career.js の外野の補殺(ARM)と同じ
 const KEY = 'r4walk.vs.v1', GO_KEY = 'r4walk.vsGo', HOME_KEY = 'r4walk.vsHome';
+const INTRO_MS = 5500, INTRO_MIN_MS = 4500, INTRO_MAX_MS = 9000, VS_LEAD_MS = 8000;   // 12/1 VS の札(前は 1.7 秒)。人との対戦は対戦の id の時刻 + 8 秒に 2 人そろって始める(出ている長さ 4.5〜9 秒・ふつう 5〜7 秒)。ボットは 5.5 秒
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (id) => document.getElementById(id);
 function hash32(s) { let h = 2166136261 >>> 0; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
@@ -56,7 +57,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 残せなくても遊べる */ } },
 };
 export const OPP_HIDDEN = '対戦相手';   // 12/1 隠した相手の名前の代わり
-const UGC_WHAT = '対戦のランキングと結果で この人の名前を「対戦相手」と出します(球場の選手・チャットも隠します)。';
+const UGC_WHAT = '対戦のランキングと結果でこの人の名前を「対戦相手」と出します(球場の選手・チャットも隠します)。';
 const jstDay = (t) => { const d = new Date((t || Date.now()) + 9 * 3600000); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; };
 
 // ------------------------------------------------------------ 今日の球場(ここだけで決める。持ち主の答えで決め方を変える時はこの関数だけ直す)
@@ -119,6 +120,7 @@ const WANTS = {
 // 場面の型。b: 走者(一・二・三塁)の候補、o: アウトの候補、cat: 打球の型、band: 帯の候補
 const SC_IF = {
   dp: { t: '併殺', b: ['100', '110', '101'], o: [0, 1], cat: 'grounder', band: 'EM' },
+  tp: { t: '三重殺', b: ['110', '111'], o: [0], cat: 'grounder', band: 'EM' },   // 12/1 トリプルプレーの起きうる場面(0 アウト一・二塁・満塁)。まれに(scenesOf)
   home: { t: '本塁', b: ['001', '011', '111', '101'], o: [0, 1], cat: 'grounder', band: 'EM' },
   adv: { t: '進塁', b: ['010', '110'], o: [0, 1], cat: 'grounder', band: 'MH' },
   liner: { t: '帰塁', b: ['100', '110', '010'], o: [0, 1], cat: 'liner', band: 'MH' },
@@ -137,6 +139,7 @@ const COUNTS = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [3, 1], 
 export function scenesOf(mid, pos = 'SS') {
   const r = mulberry(hash32('scene:' + mid)), of = OFS.includes(pos), T = of ? SC_OF : SC_IF, pick = (a) => a[Math.floor(r() * a.length)];
   const kinds = of ? ['tagup', 'hit', 'first3', 'two', pick(['tagup', 'hit', 'none'])] : ['dp', 'home', pick(['adv', 'liner']), 'two', pick(['liner', 'adv', 'none', 'dp'])];
+  if (!of && hash32('tp:' + mid) % 10 === 0) kinds[0] = 'tp';   // 12/1 内野の 1 割の試合で、併殺の場面 1 つをトリプルプレーの場面に(r() を使わないので 2 人の場面の並びは変わらない)
   for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
   if (kinds[0] === 'none') [kinds[0], kinds[1]] = [kinds[1], kinds[0]];   // 1 つ目は走者のいる場面から
   let inn = 5 + Math.floor(r() * 3), us = Math.floor(r() * 5), them = Math.max(0, us + Math.floor(r() * 5) - 2);
@@ -216,7 +219,7 @@ const uTxt = (n) => (n >= 0 ? '+' : '−') + (Math.abs(n) / 100).toFixed(2);
 
 // ------------------------------------------------------------ 戦績(端末)
 function loadRec() {
-  const d = { v: 1, w: 0, l: 0, d: 0, bw: 0, bl: 0, bd: 0, uz: 0, ug: 0, rk: { w: 0, l: 0, d: 0 }, ep: 0, want: 'any', hist: [] };   // uz: 対戦の UZR の合計(×100。ボット戦・無効試合は数えない)、ug: その試合数
+  const d = { v: 1, w: 0, l: 0, d: 0, bw: 0, bl: 0, bd: 0, uz: 0, ug: 0, ks: 0, kb: 0, rk: { w: 0, l: 0, d: 0 }, ep: 0, want: 'any', hist: [] };   // uz: 対戦の UZR の合計(×100。ボット戦・無効試合は数えない)、ug: その試合数
   const j = LS.get(KEY, null);
   return j && typeof j === 'object' ? { ...d, ...j, rk: { ...d.rk, ...(j.rk || {}) }, hist: Array.isArray(j.hist) ? j.hist : [] } : d;
 }
@@ -287,7 +290,7 @@ class Versus {
     const L = LS.get(LIVE_KEY, null); if (!L || !L.mid || L.bot) { if (L) LS.set(LIVE_KEY, null); return; }
     LS.set(LIVE_KEY, null);
     if (Date.now() - (L.t || 0) > 3 * 86400000) return;
-    const R = this.rec; R.l++; R.ug = (R.ug || 0) + 1; R.hist.unshift({ o: 'l', a: 0, b: 0, bot: false, pos: L.pos, t: Date.now(), drop: true }); R.hist = R.hist.slice(0, 30); LS.set(KEY, R);
+    const R = this.rec; R.l++; R.ks = 0; R.ug = (R.ug || 0) + 1; R.hist.unshift({ o: 'l', a: 0, b: 0, bot: false, pos: L.pos, t: Date.now(), drop: true }); R.hist = R.hist.slice(0, 30); LS.set(KEY, R);
     this.note('drop penalty ' + L.mid);
     let w = null;
     try { w = this.net.req(`m/${L.mid}/${L.me}`, 'PUT', { t: { '.sv': 'timestamp' }, n: this.name(), p: this.rec.want || 'any', i: 0, r: '', u: '', z: { o: 'q', a: 0, b: 0, c: '', e: '' } }).catch(() => {}); } catch (e) { /* */ }
@@ -318,6 +321,36 @@ class Versus {
   }
 
   // ------------------------------------------------ 守備(defense.js)を外から包む
+  // ------------------------------------------------ 音
+  // 12/1 持ち主「オンライン対戦始まったら音が出ないことあるから」:
+  //   音の台(AudioContext)は最初に遊び始めた時(main.js の start → audio.js の init)に作る。対戦は「対戦する」を押した時ではなく、相手が見つかった時に始まる。
+  //   今日の球場へ移る時はページを読み直すので、読み直した後は一度も画面を押していない。iPhone の Safari と Android の Chrome は、画面を押した時の中で
+  //   作る・戻すのでないと音の台が止まったまま(suspended)になり、試合の音が全部鳴らなかった。
+  //   直し: (1)「対戦する」を押した時に音の台を作る・戻す (2) 対戦の間に画面を押したら(VS の札を押して飛ばすのも)音の台を戻す
+  //   (3) 止まっている間は相手を探す画面・VS の札・対戦の札に「画面を押すと音が出ます」 (4) 1 球目は音の読み込みが済むまで待つ(最長 6 秒)
+  snd() { const A = this.app; return (A && A.sound) || null; }
+  soundOn() { const s = this.snd(); return !!(s && s.ctx && s.ctx.state === 'running'); }
+  soundOk() { const s = this.snd(); if (!s || params.has('shot') || params.has('mute')) return true; return !!(s.ctx && (s.ctx.state === 'running' || s.bgHidden)); }
+  soundLoaded() { const s = this.snd(); return !s || params.has('shot') || !!s.ready; }
+  kickAudio() {
+    const s = this.snd(); if (!s || params.has('shot') || s.bgHidden) return;
+    try { if (!s.ctx && s.init) { const p = s.init(); if (p && p.then) p.then(() => this.audioState(), () => {}); } } catch (e) { /* */ }
+    const c = s.ctx; if (!c) return;
+    if (!c._vsW && c.addEventListener) { c._vsW = true; c.addEventListener('statechange', () => this.audioState()); }
+    if (c.state !== 'running') { try { const p = c.resume(); if (p && p.then) p.then(() => this.audioState(), () => {}); } catch (e) { /* */ } }
+  }
+  armAudio() {
+    if (this._audArm) return; this._audArm = true;
+    const h = () => { if (this.state !== 'idle' && !this.soundOn()) this.kickAudio(); };
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, h, { capture: true, passive: true });
+  }
+  audioState() {
+    const ok = this.soundOk(); this.note('audio ' + (this.snd() && this.snd().ctx ? this.snd().ctx.state : '-'));
+    const k = this.introEl && this.introEl.querySelector('.vsSkip'); if (k) k.classList.toggle('hide', ok);
+    if (ok && this.el) { const x = this.el.querySelector('.vsSndS'); if (x) x.remove(); }
+    if (this.state === 'match' && this.hud && !this.hud.classList.contains('hide') && !!this.hud.querySelector('.vsSnd') === ok) this.renderHud();
+  }
+
   hook(d, ui) {
     this.hooked = true;
     const V = this;
@@ -377,7 +410,7 @@ class Versus {
     const ot = ui.app.toTitle;
     ui.app.toTitle = function (...x) { try { V.leave(); } catch (e) { console.warn(e); } return ot.apply(this, x); };
     // 場面の札に回と点差・カウント・打者の左右(対戦の間だけ。守っている側から見た「○回表 相手-自分」)
-    if (ui.situation) { const os = ui.situation.bind(ui); ui.situation = function (o) { try { const M = V.m; if (V.inMatch() && M && M.cur && o) { const sc = (M.scenes || [])[M.cur.i]; if (sc) o = { ...o, head: `${sc.inn}回表 ${sc.them}-${sc.us} ・ ${sc.b}-${sc.s} ・ ${sc.hand === 'L' ? '左' : '右'}打者`, ms: Math.max(o.ms || 0, 1500) }; } } catch (e) { /* */ } return os(o); }; }
+    if (ui.situation) { const os = ui.situation.bind(ui); ui.situation = function (o) { try { const M = V.m; if (V.inMatch() && M && M.cur && o) { const sc = (M.scenes || [])[M.cur.i]; if (sc) o = { ...o, head: `${sc.inn}回表${sc.them}-${sc.us}・${sc.b}-${sc.s}・${sc.hand === 'L' ? '左' : '右'}打者`, ms: Math.max(o.ms || 0, 1500) }; } } catch (e) { /* */ } return os(o); }; }
     const oi = ui.isOpen.bind(ui);
     ui.isOpen = function () { return oi() || V.isOpen(); };
     // 左上の点数板の「ノック 2 / 5本」は対戦の間「対戦 2 / 5球」(ui.js の boardHTML の後で字だけ替える)
@@ -426,8 +459,8 @@ class Versus {
   recLine() {
     const R = this.rec, s = R.w - R.l;
     const uz = R.uz || 0, ug = R.ug || 0;
-    return `<div class="vsRec"><b>${R.w}</b>勝 <b>${R.l}</b>敗 <b>${R.d}</b>分<span class="vsWin ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}">勝ち越し ${s > 0 ? '+' : ''}${s}</span>`
-      + `<span class="vsUz ${uz > 0 ? 'pos' : uz < 0 ? 'neg' : ''}">累計UZR ${uzTxt(uz)}${ug ? `<small>1試合 ${uzTxt(Math.round(uz / ug))}</small>` : ''}</span></div>`;
+    return `<div class="vsRec"><b>${R.w}</b>勝 <b>${R.l}</b>敗 <b>${R.d}</b>分<span class="vsWin ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}">勝ち越し${s > 0 ? '+' : ''}${s}</span>${R.ks >= 2 ? `<span class="vsKs">${R.ks}連勝中</span>` : ''}`
+      + `<span class="vsUz ${uz > 0 ? 'pos' : uz < 0 ? 'neg' : ''}">累計UZR ${uzTxt(uz)}${ug ? `<small>1試合${uzTxt(Math.round(uz / ug))}</small>` : ''}</span></div>`;
   }
   open() {
     if (!this.hooked) return;
@@ -443,16 +476,16 @@ class Versus {
     const tmr = params.get('vspark') ? null : STADIUMS.find((s) => s.id === vsParkOf(this.net.now() + DAY_MS).id);   // 明日の球場(小さく)
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet">
       <div class="cTop"><button class="cBack" data-a="back">戻る</button><h1 class="cLogo">オンライン対戦</h1></div>
-      <div class="cPanel cDark vsPark"><img src="img/stadium_thumbs/${esc(P.id)}.jpg" alt=""><div><small>今日の球場</small><b>${esc(st.name)}</b><span>${tm}</span>${tmr ? `<em class="vsTmr">明日は ${esc(tmr.name)}</em>` : ''}</div></div>
+      <div class="cPanel cDark vsPark"><img src="img/stadium_thumbs/${esc(P.id)}.jpg" alt=""><div><small>今日の球場</small><b>${esc(st.name)}</b><span>${tm}</span>${tmr ? `<em class="vsTmr">明日は${esc(tmr.name)}</em>` : ''}</div></div>
       ${this.nameHtml()}
-      <div class="vsRule">同じ試合の場面を 5 つ。走者もいる本物の場面で、UZR の合計で勝負。能力・道具の差はなし</div>
+      <div class="vsRule">同じ試合の場面を5つ。走者もいる本物の場面で、UZR の合計で勝負。能力・道具の差はなし</div>
       <div class="cPanel cDark"><div class="vsLab">守りたい位置</div><div class="cPosBtns vsPos">${posB}</div></div>
       ${msg ? `<div class="vsMsg">${esc(msg)}</div>` : ''}
       <button class="cGo" data-a="go">対戦する</button>
       ${this.recLine()}
       <div class="cRow2"><button class="cBtn" data-a="rank">ランキング</button><button class="cBtn vsGray" data-a="reset">${this.confirmReset ? 'もう一度押すとリセット' : '戦績をリセット'}</button></div>
-      ${this.confirmReset ? '<div class="vsWarn">勝ち・負け・引き分けとランキングの数が 0 になります<button type="button" data-a="resetno">やめる</button></div>' : ''}
-      <div class="cPanel cDark vsTop"><div class="vsLab">勝ち越しランキング <small>上位 20 人</small></div><div class="vsTopIn"><div class="vsNote">読み込み中…</div></div><button type="button" class="vsTopMore" data-a="rank">全部見る ›</button></div>
+      ${this.confirmReset ? '<div class="vsWarn">勝ち・負け・引き分けとランキングの数が0になります<button type="button" data-a="resetno">やめる</button></div>' : ''}
+      <div class="cPanel cDark vsTop"><div class="vsLab">勝ち越しランキング <small>上位20人</small></div><div class="vsTopIn"><div class="vsNote">読み込み中…</div></div><button type="button" class="vsTopMore" data-a="rank">全部見る ›</button></div>
       ${Ugc.unhideLinkHtml()}
     </div>`);
     this.loadTop();
@@ -474,7 +507,7 @@ class Versus {
     const el = this.state === 'menu' && this.el ? this.el.querySelector('.vsTopIn') : null; if (!el || !this._top) return;
     const { rows, why } = this._top, me = this.net.uid();
     el.innerHTML = rows && rows.length ? `<table class="cRankT vsRankT"><tbody>${rows.map((e, k) => this.rankRow(e, k, me)).join('')}</tbody></table>`
-      : `<div class="vsNote">${esc(why || 'まだだれもいません。最初の 1 勝で 1 位です')}</div>`;
+      : `<div class="vsNote">${esc(why || 'まだだれもいません。最初の1勝で1位です')}</div>`;
   }
   // 12/1 通報・隠す(js/ugc_report.js)。手元の試験のサーバーの時は そこへ送る
   ugcOpt() { return this.net.local ? { db: this.net.db, auth: () => this.net.auth() } : {}; }
@@ -495,7 +528,7 @@ class Versus {
     let nm = `<span class="vsNm ${L.cls}${hid ? ' ugcHid' : ''}"${L.uni ? ` style="--uni:${L.uni.split(',')[0]}"` : ''}>${L.uni ? '<span class="vsUni"></span>' : ''}${esc(hid ? OPP_HIDDEN : this.cleanOpp(e.n))}</span>${L.ttl ? `<em class="vsTtl">${esc(L.ttl)}</em>` : ''}`;
     if (other) nm = `<button type="button" class="ugcName" data-ugcu="${esc(e.uid)}" data-ugcn="${esc(this.cleanOpp(e.n))}" aria-label="${esc(hid ? OPP_HIDDEN : this.cleanOpp(e.n))}: 通報する・隠す">${nm}</button>`;
     const uzc = g > 0 ? `<td class="uz ${uz > 0 ? 'pos' : uz < 0 ? 'neg' : ''}">${uzTxt(uz)}<small>${uzTxt(Math.round(uz / g))}/試合</small></td>` : '<td class="uz">-</td>';
-    return `<tr class="${e.uid === me ? 'own' : ''}${L.paid ? ' paid' : ''}"><td class="n">${k + 1}</td><td class="pl">${nm}</td><td class="${e.s > 0 ? 'pos' : e.s < 0 ? 'neg' : ''}">${e.s > 0 ? '+' : ''}${+e.s}</td><td class="d">${+e.w}-${+e.l}-${+e.d}</td>${uzc}</tr>`;
+    return `<tr class="${e.uid === me ? 'own' : ''}${L.paid ? ' paid' : ''}"><td class="n">${k + 1}</td><td class="pl">${nm}</td><td class="${e.s > 0 ? 'pos' : e.s < 0 ? 'neg' : ''}">${e.s > 0 ? '+' : ''}${+e.s}</td><td class="d">${+e.w}-${+e.l}-${+e.d}${+e.k >= 2 ? `<small class="vsK">${+e.k}連勝中</small>` : ''}</td>${uzc}</tr>`;
   }
   // 11/30 夜 持ち主「ユーザーネーム登録して出来る感じで」「いつでも変えられるように」: 対戦の画面で名前を登録・変更する。
   //   保存はオンラインと同じ r4walk.online.v1 の name(球場の頭の上・チャットと同じ名前)。決まりも同じ(online.js の nameOk: 8 字まで・記号/URL/電話番号/なりすまし/汚い言葉は不可)
@@ -506,7 +539,7 @@ class Versus {
     if (ready && !this.editName) return `<div class="cPanel cDark vsName"><span>ユーザーネーム</span><b>${esc(n)}</b><button type="button" class="vsNameBtn" data-a="name">変える</button></div>`;
     return `<div class="cPanel cDark vsName edit"><div class="vsLab">${ready ? 'ユーザーネームを変える' : 'ユーザーネームを登録してください'}</div>
       <div class="vsNameRow"><input type="text" maxlength="8" value="${esc(ready ? n : '')}" placeholder="例: ハル" aria-label="ユーザーネーム" enterkeyhint="done" autocomplete="off"><button type="button" class="vsNameBtn ok" data-a="namesave">${ready ? '変える' : '登録'}</button>${ready ? '<button type="button" class="vsNameBtn" data-a="namecancel">やめる</button>' : ''}</div>
-      <small>${esc(this.nameErr || '8 字まで。ランキングと相手の画面に出ます。あとからいつでも変えられます')}</small></div>`;
+      <small>${esc(this.nameErr || '8字まで。ランキングと相手の画面に出ます。あとからいつでも変えられます')}</small></div>`;
   }
   saveName() {
     const inp = this.el && this.el.querySelector('.vsName input'); const v = inp ? inp.value : '';
@@ -516,7 +549,7 @@ class Versus {
     try { const o = window.__online; if (o && o.inst && o.inst.setName) o.inst.setName(r.name); else { const S = JSON.parse(localStorage.getItem('r4walk.online.v1') || '{}') || {}; S.name = r.name; localStorage.setItem('r4walk.online.v1', JSON.stringify(S)); } } catch (e) { /* */ }
     this.nameErr = ''; this.editName = false; this.renderMenu('ユーザーネームを「' + r.name + '」にしました');
   }
-  close() { this.hideScreen(); this.state = 'idle'; const ui = this.ui; if (ui) ui.show('title', true); }
+  close() { this.hideScreen(); this.state = 'idle'; const ui = this.ui; if (ui) ui.show('title', true); this.goHome(true); }
   onClick(e) {
     const b = e.target.closest('button'); if (!b) return;
     e.stopPropagation();
@@ -545,6 +578,7 @@ class Versus {
   // ------------------------------------------------ 対戦を始める(球場が違えば読み直してから)
   async go() {
     const A = this.app; if (!A || !A.ready) return;
+    this.armAudio(); this.kickAudio();   // 12/1 押した時の中で音の台を作る・戻す(相手が見つかってからでは遅い。下の kickAudio の注)
     if (!this.K) await this.loadK();
     const P = vsParkOf(this.net.now()), cur = A.ui.app.stadium;
     if (P.id !== cur && A.ui.app.setStadium) {
@@ -561,6 +595,7 @@ class Versus {
     if (!j) return;
     try { sessionStorage.removeItem(GO_KEY); } catch (e) { /* */ }
     if (Date.now() - (j.t || 0) > 180000) return;
+    this._afterReload = true; this.armAudio();   // 読み直した後はまだ一度も押していない(音の台が止まったまま始まる)
     const t0 = Date.now();
     const tick = () => { const A = this.app; if (A && A.ready) { this.state = 'menu'; this.search(); return; } if (Date.now() - t0 < 180000) setTimeout(tick, 150); };
     tick();
@@ -569,8 +604,9 @@ class Versus {
     const P = vsParkOf(this.net.now());
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet vsSearch">
       <div class="cTop"><h1 class="cLogo">オンライン対戦</h1></div>
-      <div class="cPanel cDark vsFind"><div class="vsSpin"><i></i></div><b>${esc(line || '相手を探しています')}</b>${sec != null ? `<small>${sec} 秒</small>` : ''}
+      <div class="cPanel cDark vsFind"><div class="vsSpin"><i></i></div><b>${esc(line || '相手を探しています')}</b>${sec != null ? `<small>${sec}秒</small>` : ''}
       <span>希望: ${POS_S[this.rec.want || 'any']}</span></div>
+      ${this._afterReload && !this.soundOn() ? '<div class="vsSndS">画面を一度押すと音が出ます</div>' : ''}
       <button class="cBtn" data-a="cancel">やめる</button>
     </div>`);
   }
@@ -606,7 +642,7 @@ class Versus {
     if (!online) { this.showSearch('オンラインにつながらないので、ボットと対戦します'); await sleep(1500); if (this.sid === my && this.state === 'search') this.startBot(); return; }
     while (this.sid === my && this.state === 'search') {
       const sec = Math.floor((Date.now() - t0) / 1000);
-      const f = this.el.querySelector('.vsFind small'); if (f) f.textContent = `${sec} 秒`;
+      const f = this.el.querySelector('.vsFind small'); if (f) f.textContent = `${sec}秒`;
       if (Date.now() - t0 > MATCH_WAIT_MS && !me.lock) { await this.leaveQueue(); if (this.sid === my && this.state === 'search') this.startBot(); return; }
       try { const done = await this.searchTick(me, P, want); if (done) return; } catch (e) { this.note('qtick ' + (e.code || e.message)); }
       await sleep(Q_POLL_MS);
@@ -688,7 +724,9 @@ class Versus {
     const A = this.app, ui = this.ui;
     const ord = [1, 2, 3, 4, 5, 6, 7, 8, 9], ro = mulberry(hash32('order:' + o.mid)); for (let k = 8; k > 0; k--) { const j = Math.floor(ro() * (k + 1)); [ord[k], ord[j]] = [ord[j], ord[k]]; }   // 攻める側の打順(背番号。2 人で同じ)
     this.m = { ...o, scenes: scenesOf(o.mid, o.pos), order: ord, plan: [], i: 0, cur: null, balls: [], my: [], myU: [], opp: { ...o.opp, r: '', u: [], i: -1, t: 0, z: null, joined: false }, readyAt: Date.now(), doneAt: [], t0: Date.now(), ended: false };
+    this.m.startAt = this.startAtOf(this.m);   // 12/1 2 人そろって 1 球目を始める時刻(VS の札はこの時刻まで)
     this.state = 'match';
+    window.__vsQuiet = true;   // 12/1 持ち主「勝ち越し!とか出て変な感じ」: 対戦の間は試合の点差の演出・実況を出さない(hype.js・commentary.js が見る。終わりは hudHide で下ろす)
     { const fx0 = document.getElementById('vsFx'); if (fx0) fx0.remove(); clearTimeout(this._fxT); }   // 前の勝ちの演出が残っていたら消す
     if (!o.bot) LS.set(LIVE_KEY, { mid: o.mid, me: o.me, opp: o.opp.uid, pos: o.pos, bot: false, t: Date.now() });
     this.hideScreen();
@@ -697,7 +735,7 @@ class Versus {
     try { ui.hideAll(); } catch (e) { /* */ }
     A.startMode({ ...(ui.sel || {}), mode: 'game', pos: o.pos, count: BALLS, time: o.park.time, stadium: A.ui.app.stadium });   // 12/1 夜 ノック → 試合のモード
     if (this.starting) { this.starting = false; this.onBegin(this.d); }
-    this.intro(o.bot ? 'VS ボット' : `VS ${o.opp.n}`, POS_L[o.pos] + (o.bot ? ' ・ 相手が見つからなかったので' : ''), this.m);
+    this.intro(o.bot ? 'VS ボット' : `VS ${o.opp.n}`, POS_L[o.pos] + (o.bot ? '・相手が見つからなかったので' : ''), this.m);
     if (!o.bot) this.oppInfo(this.m);
     if (!o.bot) { this.pushMine(); this.pollT = setInterval(() => this.poll(), POLL_MS); }
     this.note('begin ' + o.mid + ' ' + o.pos);
@@ -710,22 +748,98 @@ class Versus {
   }
   // 12/1 深夜 持ち主「対戦相手とマッチングしたら相手の情報(戦績)とか見れるように」: VS の札に 2 人の札(着せ替えの枠・ユニフォームの色・称号)と相手の戦績。
   //   戦績は r/{相手} を読んで後から入れる(待たない。札の時間は前と同じ 1.7 秒、読めたのが遅い時だけ少し延ばす。最長 2.4 秒)
+  // 12/1 昼 持ち主「マッチングしたら相手の勝敗とか連勝とか映って一呼吸おいて 見れる感じで」「相手の通算対戦成績とかをちょっと見れる時間増やしてねって意味」:
+  //   VS の札は 2 人とも同じ時刻まで出す(対戦の id の時刻 + 8 秒 = サーバーの時刻。組めた時の差を引いて、ふつう 5〜7 秒)。札には「あと○秒で開始」。
+  //   2 人の札を並べて、名前・通算(○勝○敗○分)・勝率・今の連勝・勝ち越し・累計UZR・順位(勝ち越しランキングの上位 100 の中なら)を見比べる。
+  //   相手の札は 0.7 秒でめくれて数字が数え上がる。押して飛ばすのは無し(2 人が同じ時刻に始まるように)。押すと音の台は戻る(音)。
+  //   読み込みの画面(準備中…)が出ている間は札を出さずに待つ(前は裏に隠れて見えなかった)。1 球目は M.startAt まで投げない
+  startAtOf(M) {
+    const now = Date.now();
+    let t = now + INTRO_MS;
+    if (M && !M.bot && M.mid) { const sec = parseInt(String(M.mid).split('_')[2] || '', 36); if (Number.isFinite(sec) && sec > 0) t = sec * 1000 + VS_LEAD_MS - (this.net.off || 0); }
+    return Math.max(now + INTRO_MIN_MS, Math.min(now + INTRO_MAX_MS, t));
+  }
+  recRows(O, me) {
+    const n = (to, f) => `<i data-to="${to}"${f ? ` data-f="${f}"` : ''}>${f === 'uz' ? uzTxt(0) : f === 'p' ? '.000' : f === 's' ? '0' : 0}</i>`;
+    const g = O.w + O.l, pct = g ? Math.round((O.w / g) * 1000) : null;
+    return `<div class="vsRecBig"><span>${n(O.w)}<small>勝</small></span><span>${n(O.l)}<small>敗</small></span><span>${n(O.d)}<small>分</small></span></div>`
+      + `<dl class="vsRecRows"><dt>勝率</dt><dd>${pct != null ? n(pct, 'p') : '-'}</dd>`
+      + `<dt>連勝</dt><dd class="${O.k >= 2 ? 'hot' : ''}">${O.k != null ? (O.k > 0 ? `${n(O.k)}<small>連勝中</small>` : '0') : '-'}</dd>`
+      + `<dt>勝ち越し</dt><dd class="${O.s > 0 ? 'pos' : O.s < 0 ? 'neg' : ''}">${n(O.s, 's')}</dd>`
+      + `<dt>累計UZR</dt><dd class="${O.uz > 0 ? 'pos' : O.uz < 0 ? 'neg' : ''}">${O.uz != null ? n(O.uz, 'uz') : '-'}</dd>`
+      + `<dt>順位</dt><dd class="rk${me ? ' me' : ''}">${O.rank ? `${n(O.rank)}<small>位</small>` : '-'}</dd></dl>`;
+  }
+  myRecO() { const R = this.rec; return { w: R.w, l: R.l, d: R.d, s: R.w - R.l, k: R.ks || 0, uz: R.ug ? (R.uz || 0) : null, rank: this._myRank || null }; }
   intro(a, b, M) {
     const el = this.introEl; if (!el) return;
-    const card = (who, nm, cos, line, me) => {
+    if (!this._introGuard) {   // 札を押しても下の守備の操作に渡さない(飛ばすのは無し)
+      this._introGuard = true;
+      for (const ev of ['pointerdown', 'touchstart', 'mousedown']) el.addEventListener(ev, (e) => { if (el.classList.contains('show')) e.stopPropagation(); }, { passive: true });
+    }
+    const card = (who, nm, cos, inner, me) => {
       const L = cosLook(cos), u = L.uni ? L.uni.split(',') : null;
-      return `<div class="vsCard ${L.cls || 'plain'}${me ? ' me' : ''}"${u ? ` style="--uni:${u[0]};--uni2:${u[1] || u[0]}"` : ''}>`
-        + `${L.ttl ? `<em class="vsTtl">${esc(L.ttl)}</em>` : ''}<small>${esc(who)}</small><b>${u ? '<span class="vsUni"></span>' : ''}${esc(nm)}</b><span class="st">${line}</span></div>`;
+      return `<div class="vsCard ${L.cls || 'plain'}${me ? ' me' : ' op'}"${u ? ` style="--uni:${u[0]};--uni2:${u[1] || u[0]}"` : ''}>`
+        + `${L.ttl ? `<em class="vsTtl">${esc(L.ttl)}</em>` : ''}<small>${esc(who)}</small><b>${u ? '<span class="vsUni"></span>' : ''}${esc(nm)}</b>${inner}</div>`;
     };
     let cards = '';
     if (M) {
-      const R = this.rec, s = R.w - R.l;
-      const mine = `${R.w}勝${R.l}敗${R.d}分 ${s > 0 ? '+' : ''}${s}<br>累計UZR ${uzTxt(R.uz || 0)}`;
-      const oppLine = M.bot ? '平均的な腕前' : '戦績を読んでいます…';
-      cards = `<div class="vsCards">${card('あなた', this.name(), myCos(), mine, true)}${card('相手', M.opp.n, M.bot ? {} : M.opp.cos, oppLine, false)}</div>`;
+      const mine = `<div class="vsMine">${this.recRows(this.myRecO(), true)}</div>`;
+      const opp = `<div class="vsFlip"><div class="vsBack"><i>?</i><span class="st">${M.bot ? '' : '戦績を読んでいます…'}</span></div><div class="vsFront"></div></div>`;
+      cards = `<div class="vsCards">${card('あなた', this.name(), myCos(), mine, true)}${card('相手', M.opp.n, M.bot ? {} : M.opp.cos, opp, false)}</div>`;
     }
-    el.innerHTML = `<b>${esc(a)}</b><span>${esc(b)}</span>${cards}`;
-    el.classList.add('show'); clearTimeout(this._introT); this._introAt = Date.now(); this._introT = setTimeout(() => el.classList.remove('show'), 1700);
+    const startAt = (M && M.startAt) || Date.now() + INTRO_MS;
+    el.innerHTML = `<b>${esc(a)}</b><span>${esc(b)}</span>${cards}<div class="vsCnt">あと <b>${Math.max(0, Math.ceil((startAt - Date.now()) / 1000))}</b> 秒で開始</div>`
+      + `<small class="vsSkip${this.soundOk() ? ' hide' : ''}">画面を押すと音が出ます</small>`;
+    el.classList.remove('show', 'flip');
+    clearTimeout(this._introT); clearTimeout(this._flipT); clearTimeout(this._waitT); clearInterval(this._cntT);
+    this._iv = { M, ready: !M || !!M.bot, shownAt: 0, flipAt: 0, startAt };
+    this._introOn = true; this._introAt = Date.now(); this._introAt0 = Date.now();
+    const mineEl = el.querySelector('.vsMine'); if (mineEl) this.countUp(mineEl);
+    const go = () => {
+      const ls = document.getElementById('loadScreen');
+      if (ls && !ls.classList.contains('hide') && ls.offsetWidth > 0 && Date.now() < startAt - 1500) { this._waitT = setTimeout(go, 120); return; }
+      if (!this._introOn) return;
+      el.classList.add('show'); this._introAt = Date.now(); this._iv.shownAt = Date.now();
+      this._introT = setTimeout(() => this.hideIntro(), Math.max(0, startAt - Date.now()));
+      const cnt = el.querySelector('.vsCnt b');
+      this._cntT = setInterval(() => { if (cnt) cnt.textContent = String(Math.max(0, Math.ceil((startAt - Date.now()) / 1000))); }, 200);
+      this.tryFlip();
+    };
+    go();
+  }
+  introOn() { return !!this._introOn && Date.now() - (this._introAt0 || 0) < 16000; }
+  hideIntro() {
+    this._introOn = false; clearTimeout(this._introT); clearTimeout(this._flipT); clearTimeout(this._waitT); clearInterval(this._cntT);
+    if (this.introEl) this.introEl.classList.remove('show', 'needTap');
+  }
+  // 相手の札をめくる(出てから 0.7 秒たっていて、戦績が読めている時)。めくったら数字を 0 から数え上げる
+  tryFlip() {
+    const v = this._iv, el = this.introEl; if (!v || !el || !v.shownAt || v.flipAt || !v.ready) return;
+    const wait = 700 - (Date.now() - v.shownAt);
+    if (wait > 0) { clearTimeout(this._flipT); this._flipT = setTimeout(() => this.tryFlip(), wait); return; }
+    v.flipAt = Date.now();
+    const M = v.M, fr = el.querySelector('.vsCard.op .vsFront'); if (!fr) return;
+    const O = M && M.opp && M.opp.rec;
+    if (M && M.bot) fr.innerHTML = '<span class="st">平均的な腕前</span><span class="st sm">戦績はありません</span>';
+    else if (!O || O.w + O.l + O.d === 0) fr.innerHTML = '<span class="st">初めての対戦</span><span class="st sm">戦績はまだありません</span>';
+    else fr.innerHTML = this.recRows(O, false);
+    // 自分の順位(相手の戦績と一緒に読んだ上位 100 から)
+    const mr = el.querySelector('.vsCard.me dd.rk'); if (mr && this._myRank) mr.innerHTML = `${this._myRank}<small>位</small>`;
+    el.classList.add('flip');
+    this.countUp(fr);
+  }
+  countUp(root) {
+    const els = [...root.querySelectorAll('[data-to]')]; if (!els.length) return;
+    const t0 = performance.now(), D = 900;
+    const step = () => {
+      const f = Math.min(1, (performance.now() - t0) / D), e = 1 - Math.pow(1 - f, 3);
+      for (const x of els) {
+        const to = +x.dataset.to, v = Math.round(to * e), fm = x.dataset.f;
+        x.textContent = fm === 'uz' ? uzTxt(v) : fm === 's' ? `${v > 0 ? '+' : ''}${v}` : fm === 'p' ? (v >= 1000 ? '1.000' : '.' + String(v).padStart(3, '0')) : String(v);
+      }
+      if (f < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   // 相手の戦績(r/{相手})と順位(勝ち越しの上位 100 の中なら)。1.5 秒で読めなければ「初めての対戦」とだけ出す
   async oppInfo(M) {
@@ -737,18 +851,15 @@ class Versus {
     if (j && r2.status === 'fulfilled' && r2.value) {
       const rows = Object.entries(r2.value).map(([uid, e]) => ({ uid, ...e })).filter((e) => e && Number.isFinite(+e.s)).sort((a, b) => b.s - a.s || b.w - a.w || a.l - b.l);
       const k = rows.findIndex((e) => e.uid === M.opp.uid); if (k >= 0) rank = k + 1;
+      const mk = rows.findIndex((e) => e.uid === this.net.uid()); this._myRank = mk >= 0 ? mk + 1 : null;   // 12/1 自分の順位も札に
     }
-    M.opp.rec = j ? { w: +j.w || 0, l: +j.l || 0, d: +j.d || 0, s: +j.s || 0, uz: Number.isFinite(+j.uz) ? +j.uz : null, g: +j.g || 0, rank } : null;
+    M.opp.rec = j ? { w: +j.w || 0, l: +j.l || 0, d: +j.d || 0, s: +j.s || 0, uz: Number.isFinite(+j.uz) ? +j.uz : null, g: +j.g || 0, k: Number.isFinite(+j.k) ? +j.k : null, rank } : null;
     if (j && !Object.keys(M.opp.cos || {}).length && !Ugc.isHidden(M.opp.uid)) M.opp.cos = cosOf(j);   // 待ち行列に着せ替えが無かった時(ルールが出る前)はランキングの行から
     this.note('opp rec ' + JSON.stringify(M.opp.rec));
-    const el = this.introEl; if (!el || !el.classList.contains('show')) return;
-    const O = M.opp.rec;
-    const line = O && (O.w + O.l + O.d) > 0 ? `${O.w}勝${O.l}敗${O.d}分 ${O.s > 0 ? '+' : ''}${O.s}${rank ? ` ・ ${rank}位` : ''}<br>累計UZR ${O.uz != null && O.g ? uzTxt(O.uz) : '-'}` : '初めての対戦';
-    const st = el.querySelector('.vsCard:not(.me) .st'); if (st) st.innerHTML = line;
-    const cd = el.querySelector('.vsCard:not(.me)'), L = cosLook(M.opp.cos);
-    if (cd && L.cls && !cd.classList.contains('bpFr')) { cd.className = 'vsCard ' + L.cls; if (L.ttl && !cd.querySelector('.vsTtl')) cd.insertAdjacentHTML('afterbegin', `<em class="vsTtl">${esc(L.ttl)}</em>`); }
-    const shown = Date.now() - (this._introAt || 0);
-    if (shown > 900) { clearTimeout(this._introT); this._introT = setTimeout(() => el.classList.remove('show'), Math.max(200, Math.min(800, 2400 - shown))); }
+    const el = this.introEl, v = this._iv; if (!el || !v || v.M !== M) return;
+    const cd = el.querySelector('.vsCard.op'), L = cosLook(M.opp.cos);
+    if (cd && L.cls && !cd.classList.contains('bpFr')) { cd.className = 'vsCard op ' + L.cls; if (L.ttl && !cd.querySelector('.vsTtl')) cd.insertAdjacentHTML('afterbegin', `<em class="vsTtl">${esc(L.ttl)}</em>`); }
+    v.ready = true; this.tryFlip();
   }
   canStart(i) {
     const M = this.m; if (M.bot) return true;
@@ -781,7 +892,8 @@ class Versus {
       d.wait = 0.1; return;   // 0.1 秒ごとに見る
     }
     if (i === 0 && !M.bot && !M.opp.joined) { this.abortNoShow(); return; }
-    if (i === 0 && Date.now() - (this._introAt || 0) < 1200) return;   // VS の札を 1.2 秒は見せてから投げる
+    if (i === 0 && (this.introOn() || Date.now() < (M.startAt || 0))) return;   // 12/1 VS の札が消えるまで(2 人そろって M.startAt)投げない
+    if (i === 0 && !this.soundLoaded() && Date.now() - M.readyAt < 6000) return;   // 12/1 音の読み込み(読み直した後)が済むまで投げない(最長 6 秒)
     this.startScene(d, i);
   }
   setupScene(d, i) {
@@ -973,7 +1085,7 @@ class Versus {
     this.hudHide();
     // 戦績・BP
     const R = this.rec, res = { o, T, myC, opC, bot: M.bot, oppQuit, opp: M.opp.n, oppUid: M.bot ? null : M.opp.uid, oppRaw: M.opp.raw || M.opp.n, mid: M.mid, pos: M.pos, sec: Math.round((Date.now() - M.t0) / 100) / 10, agreed: null, rank: null };
-    if (o === 'x') R.x = (R.x || 0) + 1; else if (M.bot) R['b' + o]++; else { R[o]++; R.uz = (R.uz || 0) + T.a; R.ug = (R.ug || 0) + 1; }
+    if (o === 'x') R.x = (R.x || 0) + 1; else if (M.bot) R['b' + o]++; else { R[o]++; R.uz = (R.uz || 0) + T.a; R.ug = (R.ug || 0) + 1; R.ks = o === 'w' ? (R.ks || 0) + 1 : 0; R.kb = Math.max(R.kb || 0, R.ks); }   // 12/1 連勝(ks: 今の連勝・kb: いちばん長い連勝。人との対戦だけ。引き分け・負けで 0)
     R.hist.unshift({ o, a: T.a, b: T.b, bot: M.bot, pos: M.pos, t: Date.now() }); R.hist = R.hist.slice(0, 30);
     LS.set(KEY, R);
     try { res.bp = o === 'x' ? null : earnVs(o, M.bot); } catch (e) { res.bp = null; }
@@ -1007,20 +1119,27 @@ class Versus {
     const R = this.rec;
     try {
       const uid = this.net.uid() || (await this.net.auth()).uid;
-      let cur = { w: 0, l: 0, d: 0, ep: R.ep || 0, uz: 0, g: 0 };
-      if (k) { const j = await this.net.req(`r/${uid}`, 'GET').catch(() => null); if (j && typeof j === 'object') cur = { w: +j.w || 0, l: +j.l || 0, d: +j.d || 0, ep: +j.ep || 0, uz: Number.isFinite(+j.uz) ? +j.uz : 0, g: +j.g || 0 }; cur[k]++; cur.uz += Math.round(+a || 0); cur.g++; }
-      else cur = { w: 0, l: 0, d: 0, ep: R.ep || 0, uz: 0, g: 0 };
+      let cur = { w: 0, l: 0, d: 0, ep: R.ep || 0, uz: 0, g: 0, k: 0 };
+      if (k) { const j = await this.net.req(`r/${uid}`, 'GET').catch(() => null); if (j && typeof j === 'object') cur = { w: +j.w || 0, l: +j.l || 0, d: +j.d || 0, ep: +j.ep || 0, uz: Number.isFinite(+j.uz) ? +j.uz : 0, g: +j.g || 0, k: +j.k || 0 }; cur[k]++; cur.uz += Math.round(+a || 0); cur.g++; cur.k = k === 'w' ? cur.k + 1 : 0; }
+      else cur = { w: 0, l: 0, d: 0, ep: R.ep || 0, uz: 0, g: 0, k: 0 };
       const body = { n: this.name(), w: cur.w, l: cur.l, d: cur.d, s: cur.w - cur.l, t: { '.sv': 'timestamp' }, ep: cur.ep };
       if (M && k) { body.lm = M.mid; body.lo = M.opp.uid; }
       if (this.extR !== false) Object.assign(body, { uz: cur.uz, g: cur.g }, myCos());
-      await this.putExt(`r/${uid}`, body, 'extR', ['uz', 'g', 'f', 'c', 'h']);
+      await this.putK(`r/${uid}`, body, cur.k);
       R.rk = { w: cur.w, l: cur.l, d: cur.d }; LS.set(KEY, R);
       return 'ok';
     } catch (e) { this.note('rank ' + (e.code || e.message)); return e.code || 'err'; }
   }
+  // 12/1 持ち主「相手の勝敗とか連勝とか映って」: ランキングの行に今の連勝の数 k を付けて書く。ルールの案は docs/rtdb_rules_live_after_vs_streak_1201.json
+  //   (勝ちを 1 つ足す時だけ前の k + 1、ほかは 0)。ルールが出る前は断られるので、k だけ外して前の形(putExt)で書き直し、この起動の間は付けない
+  async putK(path, body, kv) {
+    if (this.extK === false || this.extR === false) return this.putExt(path, body, 'extR', ['uz', 'g', 'f', 'c', 'h']);
+    try { const r = await this.net.req(path, 'PUT', { ...body, k: kv }); this.extK = true; if ('uz' in body) this.extR = true; return r; }
+    catch (e) { if (e.code !== 'denied' || this.extK === true) throw e; this.extK = false; this.note('extK off'); return this.putExt(path, body, 'extR', ['uz', 'g', 'f', 'c', 'h']); }
+  }
   resetRec() {
     const R = this.rec;
-    R.w = R.l = R.d = 0; R.bw = R.bl = R.bd = 0; R.uz = R.ug = 0; R.rk = { w: 0, l: 0, d: 0 }; R.ep = (R.ep || 0) + 1; R.hist = [];
+    R.w = R.l = R.d = 0; R.bw = R.bl = R.bd = 0; R.uz = R.ug = 0; R.ks = R.kb = 0; R.rk = { w: 0, l: 0, d: 0 }; R.ep = (R.ep || 0) + 1; R.hist = [];
     LS.set(KEY, R);
     this.sendRank(null, null);
   }
@@ -1032,7 +1151,7 @@ class Versus {
       const T = this.totals();
       const qa = Math.min(0, T.a);   // 途中で抜けた人のプラスの UZR は数えない
       M.z = { o: 'q', a: qa, b: T.b, c: M.my.map((x) => x || 'N').join(''), e: M.opp.r };
-      const R = this.rec; if (M.bot) R.bl++; else { R.l++; R.uz = (R.uz || 0) + qa; R.ug = (R.ug || 0) + 1; }
+      const R = this.rec; if (M.bot) R.bl++; else { R.l++; R.ks = 0; R.uz = (R.uz || 0) + qa; R.ug = (R.ug || 0) + 1; }
       LS.set(KEY, R);
       if (!M.bot) { this.pushMine(M.z).then(() => this.sendRank(M, 'l', qa)); }
       LS.set(LIVE_KEY, null);
@@ -1040,10 +1159,22 @@ class Versus {
     }
     this.m = null; this.hudHide();
     if (this.state !== 'idle') { this.state = 'idle'; this.hideScreen(); }
-    // 今日の球場へ替えていたら、タイトル・ふつうに遊ぶ時の球場は前の物に戻す(career.js と同じ形)
+    this.goHome(true);
+  }
+  // 今日の球場へ替えていたら、タイトル・ふつうに遊ぶ時の球場は前の物に戻す(career.js と同じ形)
+  // 12/1 昼 持っていない球場(鍵 shop/gate.js の __ippomeOpen が閉じている。ブラウザ版は浜風のほか全部)へ対戦のために移っていた時は、
+  //   タイトルへ戻る時にすぐ前の球場へ読み直す(対戦の外では遊べないまま。持ち主「課金しなくてもオンライン対戦なら」)
+  goHome(reload) {
     try {
       const h = sessionStorage.getItem(HOME_KEY), ui = this.ui;
-      if (h && ui) { sessionStorage.removeItem(HOME_KEY); if (STADIUMS.some((s) => s.id === h)) { ui.sel.stadium = h; const s = JSON.parse(localStorage.getItem('r4walk.sel') || '{}') || {}; s.stadium = h; localStorage.setItem('r4walk.sel', JSON.stringify(s)); } }
+      if (h && ui) {
+        sessionStorage.removeItem(HOME_KEY);
+        if (STADIUMS.some((s) => s.id === h)) {
+          ui.sel.stadium = h; const s = JSON.parse(localStorage.getItem('r4walk.sel') || '{}') || {}; s.stadium = h; localStorage.setItem('r4walk.sel', JSON.stringify(s));
+          const cur = ui.app.stadium, lock = typeof window.__ippomeOpen === 'function' && cur && !window.__ippomeOpen(cur);
+          if (reload && lock && cur !== h && ui.app.setStadium) { this.note('home ' + h); ui.app.setStadium(h); }
+        }
+      }
     } catch (e) { /* */ }
   }
   quitBeacon() {
@@ -1079,7 +1210,7 @@ class Versus {
     const box = document.createElement('div'); box.className = 'vsRp';
     box.innerHTML = `<div class="vsRpIn"><div class="vsRpH">${k + 1} 球目のプレー${M.scenes && M.scenes[k] ? `<small>${esc(sceneText(M.scenes[k]))}</small>` : ''}</div><canvas width="600" height="520"></canvas>
       <div class="vsRpLeg"><span class="b">打球</span><span class="me">あなた: ${codeT(M.my[k] || 'N', M.pos)}</span><span class="op">${esc(M.opp.n)}: ${opp ? codeT(M.opp.r[k] || 'N', M.pos) : M.bot ? 'ボットは記録なし' : '記録なし'}</span></div>
-      <div class="vsRpNote">○ 捕った所 ・ 点線 投げた先</div>
+      <div class="vsRpNote">○ 捕った所・点線投げた先</div>
       <div class="cRow2"><button class="cBtn" data-a="rpagain" data-k="${k}">もう一度</button><button class="cBtn vsGray" data-a="rpclose">閉じる</button></div></div>`;
     this.el.querySelector('.vsRes').append(box);
     box.scrollIntoView({ block: 'center' });
@@ -1119,29 +1250,50 @@ class Versus {
     };
     cancelAnimationFrame(this._rpRaf); this._rpRaf = raf = requestAnimationFrame(draw);
   }
-  // ------------------------------------------------ 対戦中の小さな札(右上)
+  // ------------------------------------------------ 対戦中の札
+  // 12/1 昼 持ち主「相手と競うボードとランナーとかアウトカウントの状況が被って良く分からない」: 右上の札が、点数板の下に出る状況の札(#sit)と重なっていた。
+  //   画面のいちばん上の真ん中に細い帯でまとめる(左 = あなた・金、真ん中 = 何球目、右 = 相手・水色)。点数板・走者の図・状況の札・右上のボタンは
+  //   帯の高さだけ下げる(body.vsBand と --vsBandH。状況の札は ui.js の layoutHud が点数板に合わせて動く)。スマホの縦は 1 人 2 段、横と PC は 1 段
+  //   1 球ごとの結果(アウト・ヒット)は その人の側の段に 2.6 秒だけ重ねて出す
   renderHud() {
     const M = this.m, h = this.hud; if (!h) return;
     if (!M || this.state !== 'match') { this.hudHide(); return; }
-    const row = (codes, us, name, me) => {
+    const side = (codes, us, name, me) => {
       let s = 0; const chips = [];
       for (let k = 0; k < BALLS; k++) {
-        const c = codes[k], C = c ? CODE[c] : null, cur = me && M.cur && M.cur.i === k;
+        const c = codes[k], C = c ? CODE[c] : null, cur = M.cur && M.cur.i === k && !c;
         if (c) s += us(k);
         chips.push(`<i class="${C ? C.c : cur ? 'cur' : ''}">${C ? C.s : ''}</i>`);
       }
-      return `<div class="vr${me ? ' me' : ''}"><span class="nm">${esc(name)}</span><span class="ch">${chips.join('')}</span><span class="u ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}">${uTxt(s)}</span></div>`;
+      return `<div class="vh ${me ? 'me' : 'op'}"><div class="l1"><span class="nm">${me ? 'あなた' : `<small>相手</small>${esc(name)}`}</span><span class="u ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}">${uTxt(s)}</span></div>`
+        + `<span class="ch">${chips.join('')}</span><span class="fl" id="${me ? 'vsLastMe' : 'vsLastOp'}"></span></div>`;
     };
     const waitOpp = M.i >= BALLS || (!M.cur && M.i > 0 && !M.bot && M.opp.r.length < M.i);
-    h.innerHTML = `<div class="vb">${Math.min(BALLS, (M.cur ? M.cur.i : M.i) + 1)} / ${BALLS} 球${waitOpp ? '<small>相手を待っています</small>' : ''}</div>` + row(M.my, (k) => M.myU[k] || 0, 'あなた', true) + row(M.opp.r, (k) => this.oppU(k), M.opp.n, false)
-      + `<div class="vl" id="vsLast"></div>`;
+    h.innerHTML = side(M.my, (k) => M.myU[k] || 0, 'あなた', true)
+      + `<div class="vc"><b>${Math.min(BALLS, (M.cur ? M.cur.i : M.i) + 1)}</b><small>/${BALLS}球</small></div>`
+      + side(M.opp.r, (k) => this.oppU(k), M.opp.n, false)
+      + (this.soundOk() ? '' : '<div class="vsSnd">音が出ない時は画面を押してください</div>');
     h.classList.remove('hide');
-    if (this._last) { const l = $('vsLast'); if (l) { l.innerHTML = this._last.html; l.className = 'vl show'; } }
+    if (waitOpp) { const l = $('vsLastOp'); if (l) { l.textContent = '相手を待っています'; l.className = 'fl show wait'; } }
+    if (this._last) { const l = $(this._last.who === 'op' ? 'vsLastOp' : 'vsLastMe'); if (l) { l.innerHTML = this._last.html; l.className = 'fl show'; } }
+    this.bandOn();
   }
-  lastLine(html) { this._last = { html, t: Date.now() }; const l = $('vsLast'); if (l) { l.innerHTML = html; l.className = 'vl show'; } clearTimeout(this._lastT); this._lastT = setTimeout(() => { this._last = null; const x = $('vsLast'); if (x) x.className = 'vl'; }, 2600); }
-  myShow(k, c, u) { const C = CODE[c]; this.lastLine(`<b class="${C.c}">${codeT(c, this.m && this.m.pos)}</b> ${uTxt(u)}`); }
-  oppShow(k, c) { const M = this.m, C = CODE[c]; if (!C || !M) return; this.lastLine(`${esc(M.opp.n)}: <b class="${C.c}">${codeT(c, M.pos)}</b>`); }
-  hudHide() { if (this.hud) this.hud.classList.add('hide'); this._last = null; }
+  // 帯の高さを測って、点数板・ボタンを下げる(高さが変わった時だけ書く)
+  bandOn() {
+    const h = this.hud, b = document.body; if (!h || !b) return;
+    b.classList.add('vsBand');
+    const px = Math.round(h.offsetHeight + 6) + 'px';
+    if (px !== this._bandH) { this._bandH = px; b.style.setProperty('--vsBandH', px); }
+  }
+  lastLine(html, who) {
+    this._last = { html, who: who || 'me', t: Date.now() };
+    for (const id of ['vsLastMe', 'vsLastOp']) { const x = $(id); if (x && !x.classList.contains('wait')) x.className = 'fl'; }
+    const l = $(who === 'op' ? 'vsLastOp' : 'vsLastMe'); if (l) { l.innerHTML = html; l.className = 'fl show'; }
+    clearTimeout(this._lastT); this._lastT = setTimeout(() => { this._last = null; for (const id of ['vsLastMe', 'vsLastOp']) { const x = $(id); if (x && !x.classList.contains('wait')) x.className = 'fl'; } }, 2600);
+  }
+  myShow(k, c, u) { const C = CODE[c]; this.lastLine(`<b class="${C.c}">${codeT(c, this.m && this.m.pos)}</b> ${uTxt(u)}`, 'me'); }
+  oppShow(k, c) { const M = this.m, C = CODE[c]; if (!C || !M) return; this.lastLine(`<b class="${C.c}">${codeT(c, M.pos)}</b>`, 'op'); }
+  hudHide() { if (this.hud) this.hud.classList.add('hide'); this._last = null; try { document.body.classList.remove('vsBand'); } catch (e) { /* */ } window.__vsQuiet = false; }
 
   // ------------------------------------------------ 結果の画面
   // 12/1 夜 持ち主「勝ちに出来たときは派手に祝う感じでお願いします」: 勝ちは 2.6 秒の演出(光の筋・花火・紙吹雪・大きな WIN・画面の揺れ・勝ち越し +1・観客の大歓声)。
@@ -1174,12 +1326,12 @@ class Versus {
       const sc = M && M.scenes ? M.scenes[k] : null, sl = sc ? `${BASE_S(sc.bases).replace('走者', '')} ${sc.outs}死` : '';
       rows.push(`<tr><th>${k + 1}${sl ? `<small>${esc(sl)}</small>` : ''}</th><td class="${A.c}">${codeT(a || 'N', r.pos)}<small>${uTxt((M && M.myU[k]) || 0)}</small></td><td class="${B.c}">${codeT(b || 'N', r.pos)}<small>${uTxt(M ? this.oppU(k) : 0)}</small></td><td class="rp">${M && M.rp && M.rp[k] ? `<button type="button" data-rp="${k}">プレーを見る</button>` : ''}</td></tr>`);
     }
-    const bp = r.bp ? `<div class="vsBp">+${r.bp.bp} BP${r.bp.bot ? '<small>ボット戦は半分</small>' : r.bp.soft ? '<small>今日 20 戦を超えた分は半分</small>' : ''}${r.bp.mul > 1 ? `<small>イベント ×${r.bp.mul}</small>` : ''}</div>` : '';
+    const bp = r.bp ? `<div class="vsBp">+${r.bp.bp} BP${r.bp.bot ? '<small>ボット戦は半分</small>' : r.bp.soft ? '<small>今日20戦を超えた分は半分</small>' : ''}${r.bp.mul > 1 ? `<small>イベント×${r.bp.mul}</small>` : ''}</div>` : '';
     const rk = r.o === 'x' ? '相手の通信が切れたので無効試合です(勝ち負け・BP なし)' : r.bot ? 'ボット戦はランキングに数えません' : r.agreed == null ? '結果を相手と確かめています…' : r.agreed ? (r.rank === 'ok' ? 'ランキングに入れました' : 'ランキングは準備中です(戦績には入りました)') : '相手と結果がそろわなかったので、ランキングには数えません';
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet vsRes">
       <div class="vsBig ${r.o}${r._fxShown ? '' : ' fx'}">${big}</div>
       <div class="vsScore"><span>${uTxt(r.T.a)}</span><i>UZR</i><span>${uTxt(r.T.b)}</span></div>
-      <div class="vsWho"><b>あなた</b><span>${esc(POS_L[r.pos] || '')}${r.oppQuit ? ' ・ 相手が切断' : ''}</span><b>${r.oppUid ? `<button type="button" class="ugcName" data-ugc="opp" aria-label="${esc(this.oppShown(r.oppUid, r.oppRaw || r.opp))}: 通報する・隠す">${esc(this.oppShown(r.oppUid, r.oppRaw || r.opp))}</button>` : esc(r.opp)}</b></div>
+      <div class="vsWho"><b>あなた</b><span>${esc(POS_L[r.pos] || '')}${r.oppQuit ? '・相手が切断' : ''}</span><b>${r.oppUid ? `<button type="button" class="ugcName" data-ugc="opp" aria-label="${esc(this.oppShown(r.oppUid, r.oppRaw || r.opp))}: 通報する・隠す">${esc(this.oppShown(r.oppUid, r.oppRaw || r.opp))}</button>` : esc(r.opp)}</b></div>
       <table class="vsTbl"><tbody>${rows.join('')}</tbody></table>
       ${bp}
       ${this.recLine()}
@@ -1211,7 +1363,7 @@ class Versus {
     const body = rows && rows.length ? `<table class="cRankT vsRankT"><thead><tr><th>順位</th><th>名前</th><th>勝ち越し</th><th>勝-敗-分</th><th>累計UZR</th></tr></thead><tbody>${rows.map((e, k) => this.rankRow(e, k, me)).join('')}</tbody></table>`
       : `<div class="vsNote">${esc(why || 'まだだれもいません')}</div>`;
     const s = R.rk.w - R.rk.l;
-    this.show(head + body + `<div class="vsNote">あなた(ランキングの数): 勝ち越し ${s > 0 ? '+' : ''}${s}(${R.rk.w}-${R.rk.l}-${R.rk.d}) ・ 累計UZR ${uzTxt(R.uz || 0)}<br>2 人の結果がそろった対戦だけを数えます。名前の枠・称号はロッカーの着せ替え(見た目だけ)。ほかの人の名前を押すと 通報・隠すができます</div>${Ugc.unhideLinkHtml()}</div>`);
+    this.show(head + body + `<div class="vsNote">あなた(ランキングの数): 勝ち越し${s > 0 ? '+' : ''}${s}(${R.rk.w}-${R.rk.l}-${R.rk.d})・累計UZR ${uzTxt(R.uz || 0)}<br>2人の結果がそろった対戦だけを数えます。名前の枠・称号はロッカーの着せ替え(見た目だけ)。ほかの人の名前を押すと通報・隠すができます</div>${Ugc.unhideLinkHtml()}</div>`);
     if (this.el) this.el.scrollTop = top;
   }
 }

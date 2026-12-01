@@ -192,6 +192,10 @@
   "hbp": [
    "audio/call/hbp_1.mp3",
    "audio/call/hbp_2.mp3"
+  ],
+  "triple_play": [
+   "audio/call/triple_play_1.mp3",
+   "audio/call/triple_play_2.mp3"
   ]
  },
  "voice": {
@@ -2908,6 +2912,13 @@
    "audio/voice_v3/aida/after_out_4.mp3",
    "audio/voice_v3/aida/after_out_5.mp3",
    "audio/voice_v3/aida/after_out_6.mp3"
+  ],
+  "triple_play": [
+   "audio/voice_v3/aida/triple_play_1.mp3",
+   "audio/voice_v3/aida/triple_play_2.mp3",
+   "audio/voice_v3/aida/triple_play_3.mp3",
+   "audio/voice_v3/aida/triple_play_4.mp3",
+   "audio/voice_v3/aida/triple_play_5.mp3"
   ]
  },
  "gain": {

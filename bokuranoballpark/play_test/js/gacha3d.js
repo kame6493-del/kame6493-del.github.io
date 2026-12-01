@@ -299,6 +299,13 @@ export function play(o) {
   return true;
 }
 export const active = () => !!cur && !cur.burst;
+// 12/1 ガクつきの直し(持ち主「重くてガクつく」): ガチャの画面を開いた時に、3D の場面・描き方(シェーダー)・絵を先に作っておく。
+//   前は「引く」を押した時に作っていて、4 倍遅い CPU で 0.8 秒ほど演出の始めが止まっていた。閉じる時は今までどおり dispose で全部捨てる。?nog3warm=1 で前の形
+export function warm() {
+  if (R || Q.has('nog3warm') || !can()) return;
+  if (!ensure()) return;
+  try { R.setSize(64, 64, false); R.compile(S.scene, S.cam); R.render(S.scene, S.cam); } catch (e) { /* 引く時に作る */ }
+}
 // 押した時: 捕る直前まで進める(昇格はまとめて本当の色へ。音は 1 つだけ)
 export function ff() {
   if (!cur || cur.burst) return false;

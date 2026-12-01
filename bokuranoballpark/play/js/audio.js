@@ -577,6 +577,8 @@ export class Sound {
       swell(1.6 + 0.4 * big, 3.5);
       return;
     }
+    // 12/1 トリプルプレー: どよめき → 大歓声を 2 回 → 長い拍手(ダブルプレーより大きく長く。素材は今ある stir・cheer_big・applause)
+    if (name === 'tp') { swell(2.3, 6); P('stir', { gain: 0.9 }); P('cheer_big', { gain: 0.95, at: 0.2 }); P('cheer_big', { gain: 0.7, at: 1.6 }); P('applause', { gain: 0.85, at: 1.0, dur: 6 }); P('applause', { gain: 0.6, at: 3.2, dur: 5 }); return; }
     if (name === 'dp' || name === 'strikeout' || name === 'escape') { swell(1.7, 3.5); P('cheer_big', { gain: 0.75 }); P('applause', { gain: 0.7, at: 0.8, dur: 4 }); return; }
     if (name === 'sayonara') {
       this._scoreCheck(false);

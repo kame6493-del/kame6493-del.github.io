@@ -43,7 +43,10 @@ const params = new URLSearchParams(location.search);
 if (params.has('debug')) document.body.classList.add('debug');   // 計測の字(一時停止の fps など)は ?debug の時だけ
 // 球場: koshien(浜風の球場)/ dome(屋根の球場)
 // 球場の名前(ゲームの中の名前はここだけで決める。実在の名前は出さない)
-const STADIUM = (() => { const ok = (v) => (STADIUMS.some((x) => x.id === v) ? v : 'koshien'); const q = params.get('stadium'); if (q) return ok(q); try { const s = JSON.parse(localStorage.getItem('r4walk.sel') || '{}'); return ok(s.stadium); } catch (e) { return 'koshien'; } })();
+// 12/1 昼 持ち主「全部甲子園になってる」: オンライン対戦の今日の球場へ移る読み直し(js/versus.js が sessionStorage の r4walk.vsGo に { t, id } を残す。3 分以内)は、
+//   鍵(shop/gate.js。ブラウザ版は浜風だけ)が URL の ?stadium= を外していても、その球場で開く(持ち主「課金しなくてもオンライン対戦なら」)。対戦を終えると versus.js が前の球場へ戻す
+const VS_GO_PARK = (() => { try { const g = JSON.parse(sessionStorage.getItem('r4walk.vsGo') || 'null'); return g && g.id && Date.now() - (g.t || 0) < 180000 && STADIUMS.some((x) => x.id === g.id) ? g.id : null; } catch (e) { return null; } })();
+const STADIUM = (() => { const ok = (v) => (STADIUMS.some((x) => x.id === v) ? v : 'koshien'); if (VS_GO_PARK) return VS_GO_PARK; const q = params.get('stadium'); if (q) return ok(q); try { const s = JSON.parse(localStorage.getItem('r4walk.sel') || '{}'); return ok(s.stadium); } catch (e) { return 'koshien'; } })();
 const PARK = STADIUM === 'park';   // 3 つ目の球場(野外・人工芝。素材は models/jingu_r*_*、版は PARK_PRE だけ替える)
 const PARK_PRE = params.has('park_r21') ? 'jingu_r21_' : params.has('park_r6') ? 'jingu_r6_' : params.has('park_r5') ? 'jingu_r5_' : params.has('park_r4') ? 'jingu_r4_' : params.has('park_r3') ? 'jingu_r3_' : params.has('park_r9') ? 'jingu_r9_' : params.has('park_r11') ? 'jingu_r11_' : params.has('park_r12') ? 'jingu_r12_' : params.has('park_r13') ? 'jingu_r13_' : params.has('park_r14') ? 'jingu_r14_' : params.has('park_r15') ? 'jingu_r15_' : params.has('park_r16') ? 'jingu_r16_' : params.has('park_r17') ? 'jingu_r17_' : params.has('park_r18') ? 'jingu_r18_' : params.has('park_r19') ? 'jingu_r19_' : params.has('park_r20') ? 'jingu_r20_' : 'jingu_r22_';   // 11/21 昼 R22(持ち主「甲子園以外の球場良い感じに作りこんで もっと詳細に」): コンコースの天井と壁を写真の白〜クリームに・スタンドの梁と配管・蛍光灯・入口の内側の青い縦の幕と吊りの案内と画面・壁の扇風機と自販機と消火栓と係の扉・外野の下の通路の壁・外の大きな幕と案内図と植え込み・外の壁の切れ目のない当たり判定・スマホは材質をまとめた lite_interior.glb。?park_r21=1 で前の R21。   // 11/21 夜 R21: 入口 1〜18 を本物の位置(公式の図)に・中のコンコースを歩ける(天井と内の壁を当たり判定に)・外野の下の売店・入口の列の柵と手荷物の机。?park_r19=1 で前の R19。   // 11/19 作り込みC: R19(ベンチを開けて中を作り込み・売店 1 店ずつ)。?park_r18=1 で前の R18。 // 杜ノ丘 R16(11/18 夜 コンコースと席の作り込み)。?park_r15=1 で前の R15。   // ?park_r14=1・?park_r13=1・?park_r12=1・?park_r11=1・?park_r9=1・?park_r6=1(・r5・r4・r3)で前の版(interior.glb は守備では読まない)
 const DOME = STADIUM === 'dome';
@@ -74,10 +77,36 @@ const load = (k, d) => { try { const s = localStorage.getItem(k); return s ? JSO
 
 // ---------------------------------------------------------------- 描画の土台
 const canvas = $('view');
-// 画質(最高/高画質/標準/軽量)。初めは PC が高画質・スマホが軽量。選んだ物は覚える。?q= で決められる
-let quality = (() => { const q = params.get('q') || load('r4walk.q2', null); if (!params.has('q') && (IS_TOUCH ? !TOUCH_ORDER.includes(q) : q === 'auto')) return IS_TOUCH ? 'auto' : 'std'; return QUALS[q] ? q : (IS_TOUCH ? 'auto' : 'std'); })();   // 11/19 スマホ対応: スマホの初めは「自動」。前に最高・高画質を選んで覚えていても、スマホでは自動に戻す(docs/スマホ対応の引き継ぎ.md)
+// 12/1 持ち主「画質設定なんだけど デフォルトで普通にして 軽量版は違う感じで選べるようにして」(作業 qual1201): 画質の段と「軽量版」の入・切を分けた。
+//   段: PC は 最高・高画質・普通、スマホは 普通・自動。初めは誰でも「普通」(前のスマホの初めは「自動」)。押して選んだ段だけ r4walk.q3 に覚える。
+//   軽量版: 入れると PC は前の「軽量」(lite の模型・影なし・細かさ 1.25・観客を軽く)、スマホは「自動」を段 2(前の「軽量」と同じ細かさ)までに抑えた形
+//   (重ければさらに下がる・遠くの小物を描かない)。r4walk.lite に覚える。
+//   前の r4walk.q2 からは自分で選んだと分かる物だけ引き継ぐ(軽量 → 軽量版・PC の最高/高画質・スマホの標準)。前の初めの値(スマホの自動・PC の標準)は「普通」。
+//   落ちるのを防ぐ仕組み(js/memguard.js)は前のまま: 落ちた次の起動・描く所が失われた時は「普通」を「自動」(記憶の天井つき)へ下げ(覚えない)、開き直す時は軽量版を入れる。
+//   ?q=lite で軽量版・?q=std 等で段(どちらも覚えない)、?lite=0/1
+const QUAL_TIERS = IS_TOUCH ? TOUCH_ORDER : QUAL_ORDER;
+const LITE_Q = IS_TOUCH ? 'auto' : 'lite', LITE_CAP = 2;
+const QUAL_PINNED = params.has('q') || params.has('lite');
+let qualBase = (() => {
+  const pq = params.get('q');
+  if (pq && pq !== 'lite' && QUALS[pq]) return pq;
+  const q3 = load('r4walk.q3', null); if (QUAL_TIERS.includes(q3)) return q3;
+  const q2 = load('r4walk.q2', null);
+  if (q3 == null && (IS_TOUCH ? q2 === 'std' : (q2 === 'ultra' || q2 === 'high'))) return q2;
+  return 'std';
+})();
+let liteMode = (() => {
+  if (params.has('lite')) return params.get('lite') !== '0';
+  if (params.has('q')) return params.get('q') === 'lite';
+  const v = load('r4walk.lite', null); if (v != null) return !!v;
+  return load('r4walk.q2', null) === 'lite';
+})();
+let memForced = null;   // 落ちるのを防ぐ仕組み(memguard)が下げた段。この起動の間だけ
+const effQ = () => (liteMode ? LITE_Q : memForced && qualBase === 'std' ? memForced : qualBase);
+let quality = effQ();
 const LITEQ = (q) => q === 'lite' || q === 'auto' || (q === 'std' && IS_TOUCH && !params.has('touchfull'));   // 11/26 記憶: スマホの「標準」も lite の模型(重い模型と 4096 の影で 1.4GB を超え、iOS で落ちる。?touchfull=1 で前の形)
 //   // 自動も模型は軽量と同じ lite の glb(中の建物は読まない)   // PC の初めは「標準」(11/18 持ち主「Chrome ちょっと重い」。高画質・最高は選んだ人だけ、選んだ段は覚える)
+const MODEL_LITE = LITEQ(quality);   // 12/1 読んだ模型が lite か(PC で軽量版を切り替えた時、模型は次に開いた時から)
 const NO_IN = (q) => LITEQ(q) && params.has('nolitein');   // 11/21 共通: スマホ(軽量・自動)でも中の建物 interior.glb を読む(コンコース・売店・トイレの道)。?nolitein=1 で前の形(読まない)
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('shot') });
 renderer.setPixelRatio(QUALS[quality].pr(devicePixelRatio || 1, IS_TOUCH));
@@ -105,6 +134,7 @@ const gfx = createGfx({ renderer, scene, camera, sun, hemi, dome: INDOOR_ST, tou
   onAuto: (Q) => setAthleteLod(Q.lod),
   openView: () => { try { return mode !== 'walk' || (player.pos.y < 0.8 && Math.hypot(player.pos.x, player.pos.z + 45) < 110) || nearestSeat(4) >= 0; } catch (e) { return true; } } });   // 席・グラウンドにいる時は、屋内の物を近くだけ描く
 setAthleteDetail(gfx.fabric, 0);
+gfx.setLiteCap(liteMode && IS_TOUCH ? LITE_CAP : null);   // 12/1 スマホの軽量版は「自動」を段 2 まで
 gfx.setQuality(quality);
 const nightLights = [];
 let glowSprites = null;
@@ -701,7 +731,7 @@ async function loadIvy(which) {
 function setQuality(q, first) {
   if (!QUALS[q]) q = 'std';
   quality = q;
-  if (!first && !params.has('q')) store('r4walk.q2', q);
+  // 12/1 ここでは覚えない(段は chooseTier、軽量版は setLiteMode が押した時だけ覚える。前は読み込みの途中や memguard の切り替えでも r4walk.q2 に書いていた)
   const std = !LITEQ(q);
   gfx.setQuality(q);   // 画面の細かさ・影・後処理・地面の細かさ
   gfx.setTime(TIMES[timeKey], timeKey);
@@ -715,7 +745,30 @@ function setQuality(q, first) {
   }
   if (crowd) setCrowd(crowdOn);
   if (gimmicks) gimmicks.setLite(!std);
-  document.querySelectorAll('#quals .btn').forEach((b) => b.classList.toggle('on', b.dataset.k === q));
+  syncQualUI();
+}
+// 12/1 画質の段を押した(作業 qual1201)。軽量版が入っていたら切って、その段にする
+function chooseTier(k) {
+  qualBase = k; memForced = null;
+  if (!QUAL_PINNED) store('r4walk.q3', k);
+  if (liteMode) { setLiteMode(false); return; }
+  setQuality(effQ());
+}
+// 12/1 軽量版の入・切(設定の #liteBtn・タイトルの案内)
+function setLiteMode(on) {
+  liteMode = !!on;
+  if (!QUAL_PINNED) store('r4walk.lite', liteMode);
+  gfx.setLiteCap(liteMode && IS_TOUCH ? LITE_CAP : null);
+  setQuality(effQ());
+}
+function syncQualUI() {
+  const shown = liteMode ? qualBase : quality;
+  document.querySelectorAll('#quals .btn').forEach((b) => b.classList.toggle('on', b.dataset.k === shown));
+  const qs = $('quals'); if (qs) qs.classList.toggle('qDim', liteMode);
+  const lb = $('liteBtn');
+  if (lb) { lb.classList.toggle('on', liteMode); lb.setAttribute('aria-checked', liteMode ? 'true' : 'false'); const s = lb.querySelector('.lsState'); if (s) s.textContent = liteMode ? '入' : '切'; }
+  const nt = $('liteNote');
+  if (nt) nt.textContent = !IS_TOUCH && LITEQ(quality) !== MODEL_LITE ? (liteMode ? '画面の細かさと影はすぐ軽くなります。球場の模型は次に開いた時から軽い物になります。' : '画面の細かさと影はすぐ戻ります。球場の模型は次に開いた時から元の物になります。') : (liteMode ? '画質の段は使わずに、軽く動く形で描きます。段を押すと軽量版を切ってその段にします。' : '');
 }
 
 // ---------------------------------------------------------------- 観客(js/crowd.js。近くは人の形・遠くは板。引き継ぎは docs/観客の引き継ぎ.md)
@@ -1990,12 +2043,13 @@ for (const [v, label] of [[1, '満員'], [0.7, 'ふつう'], [0.4, '空いてい
   b.addEventListener('click', (e) => { e.stopPropagation(); sound.setFill(v); store('r4walk.fill', v); document.querySelectorAll('#fills button').forEach((x) => x.classList.toggle('on', +x.dataset.v === v)); });
   $('fills').appendChild(b);
 }
-for (const k of (IS_TOUCH ? TOUCH_ORDER : QUAL_ORDER)) {   // 11/19 スマホは 自動・標準・軽量(最高・高画質は出さない)
+for (const k of QUAL_TIERS) {   // 12/1 段は PC 最高・高画質・普通、スマホ 普通・自動(軽量は下の「軽量版」の入・切へ。作業 qual1201)
   const b = document.createElement('button');
   b.dataset.k = k; b.textContent = QUALS[k].label;
-  b.addEventListener('click', (e) => { e.stopPropagation(); setQuality(k); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); chooseTier(k); });
   $('quals').appendChild(b);
 }
+{ const lb = $('liteBtn'); if (lb) lb.addEventListener('click', (e) => { e.stopPropagation(); setLiteMode(!liteMode); }); }
 let soundOn = !params.has('mute');
 $('crowdBtn').addEventListener('click', (e) => { e.stopPropagation(); setCrowd(!crowdOn); });
 $('soundBtn').addEventListener('click', (e) => { e.stopPropagation(); setSound(!soundOn); });
@@ -2008,7 +2062,32 @@ function setSound(on) {
 document.querySelectorAll('#times button,#quals button').forEach((b) => b.classList.add('btn'));
 
 const sound = new Sound();
-const memg = memGuard({ renderer, gfx, touch: IS_TOUCH, getSound: () => sound, getQuality: () => quality, setQuality: (q) => setQuality(q), store, load });   // 11/26 記憶の見張り(js/memguard.js)
+const memg = memGuard({ renderer, gfx, touch: IS_TOUCH, getSound: () => sound, getQuality: () => quality, setQuality: (q) => { memForced = q; setQuality(effQ()); }, store, load });   // 12/1 memguard が下げた段はこの起動の間だけ(覚えない)   // 11/26 記憶の見張り(js/memguard.js)
+// 12/1 タイトルの小さな案内「重い時は軽量版へ」(作業 qual1201): 前に遊んだ時に動きが重かった(遊んでいる間の 1 秒 35 こま未満が 20 秒のうち半分以上)・落ちた時だけ出す。
+//   押すと軽量版を入れる。× で閉じると、その後にまた重かった時まで出さない(落ちた印での案内は 14 日出さない)。軽量版が入っている時・?q= ?lite= ?nolitehint=1 では出さない
+const SLOW = { play: 0, slow: 0, saved: false };
+function slowTick(f) {
+  if (liteMode || QUAL_PINNED || window.__app.manual) return;
+  SLOW.play++; if (f < 35) SLOW.slow++;
+  if (!SLOW.saved && SLOW.play >= 20 && SLOW.slow * 2 >= SLOW.play) { SLOW.saved = true; store('r4walk.slowSeen', { t: Date.now(), fps: Math.round(f), q: quality }); }
+}
+function wantLiteHint() {
+  if (liteMode || QUAL_PINNED) return false;
+  const off = +load('r4walk.liteHintOff', 0) || 0, s = load('r4walk.slowSeen', null), now = Date.now();
+  const slow = !!(s && s.t && now - s.t < 14 * 864e5 && s.t > off);
+  const crash = !!(memg.crashed || memg.lost > 0 || (!memg.ios && memg.safe > 0)) && now - off > 14 * 864e5;
+  return slow || crash;
+}
+const liteHint = (() => {
+  const t = $('loadtxt'); if (!t || params.has('nolitehint')) return null;
+  const el = document.createElement('div'); el.id = 'liteHint'; el.className = 'liteHint hide';
+  el.innerHTML = '<span class="lhTx">重い時は<b>軽量版</b>へ</span><button type="button" class="lhOn">軽量版にする</button><button type="button" class="lhX" aria-label="閉じる">×</button>';
+  t.after(el);
+  el.querySelector('.lhOn').addEventListener('click', (e) => { e.stopPropagation(); setLiteMode(true); el.classList.add('hide'); toast('軽量版にしました', '一時停止の「軽量版」でいつでも切れます', { ms: 2600 }); });
+  el.querySelector('.lhX').addEventListener('click', (e) => { e.stopPropagation(); store('r4walk.liteHintOff', Date.now()); el.classList.add('hide'); });
+  setInterval(() => { const tt = $('title'), show = !!(tt && !tt.classList.contains('hide') && window.__app && window.__app.ready && wantLiteHint()); if (el.classList.contains('hide') === show) el.classList.toggle('hide', !show); }, 1000);
+  return el;
+})();
 sound.windK = stadiumInfo(STADIUM).wind || 1;   // 球場の風の強さで風の音を大きく(stadiums.js の wind、海鳴りは 1.8)
 sound.enabled = soundOn;
 // 11/23 持ち主「アプリ落とした後音楽流れ続けるのは辞めさせて」: アプリが裏へ回った・閉じた時は音を全部止める(戻ったら続きから)。
@@ -2566,6 +2645,7 @@ function renderOnce(dt, still) {
   updateFpGlove(dt);
   updateCatchFx(dt);
   if (freeplay) freeplay.afterCamera(dt || 1 / 60);
+  gfx.setPark(started && ((watch && watch.on) || mode === 'walk' || mode === 'sit') && !(cursor && cursor.on));   // 12/1 ボールパークで過ごす・球場を歩くの間の軽量化(js/gfx.js の park)
   gfx.update(dt);
   if (sound.ready) { sound.setListener(camera); sound.tick(dt || 1 / 60); }
   if (bench) bench.update(camera, dt);   // ベンチの人(js/bench.js)
@@ -2599,7 +2679,7 @@ function frameBody() {
   gfx.autoTick(now, idle || !!window.__app.manual || !!(watch && watch.walkers && watch.walkers.building && watch.walkers.group.visible));   // 11/25 道作りの途中は測らない   // スマホの「自動」: fps を測って段を替える(gfx.js)
   { const wk = watch && watch.walkers, wq = gfx.Q.walk; if (wq && wk && wk.built) { const k = Math.min(wq, wk.pool.length); if (wk.K !== k) wk.K = k; } }   // 自動の段の、歩く人の形の数
   frames++; fpsT += dt;
-  if (fpsT >= 1) { fpsVal = frames / fpsT; frames = 0; fpsT = 0; $('fps').textContent = fpsVal.toFixed(0) + ' fps'; }
+  if (fpsT >= 1) { fpsVal = frames / fpsT; frames = 0; fpsT = 0; $('fps').textContent = fpsVal.toFixed(0) + ' fps'; if (!idle) slowTick(fpsVal); }   // 12/1 重かったかを覚える(タイトルの軽量版の案内)
 }
 renderer.setAnimationLoop(frame);
 
@@ -2704,7 +2784,7 @@ $('pzReplay').addEventListener('click', (e) => { e.stopPropagation(); const R = 
 // ---------------------------------------------------------------- 試験用の入口(自動テストと撮影で使う)
 window.__app = {
   ready: false, manual: false, get warming() { return loadBusy; }, WARPS, TIMES, P, DOORS, VIEWS, get solids() { return propSolids; },   // 11/22 夜 置いた物の当たり判定(試験で見る)
-  warp, setTime, setQuality, setPhoto, athleteLod: (v) => setAthleteLod(v), start, simulate, setCrowd, sit, standUp, doAction, nearestSeat, seatY: (i) => seats.y[i],
+  warp, setTime, setQuality, setLiteMode, get qual() { return { base: qualBase, lite: liteMode, mem: memForced, q: quality }; }, setPhoto, athleteLod: (v) => setAthleteLod(v), start, simulate, setCrowd, sit, standUp, doAction, nearestSeat, seatY: (i) => seats.y[i],
   setView, cycleView, startMode, toTitle, get ui() { return ui; }, get overlay() { return overlayOn; },
   get fps() { return fpsVal; }, soilMats, gfx, get renderer() { return renderer; }, get scene() { return scene; },
   get bvh() { return bvh; }, get places() { return places; }, THREE, get falls() { return falls; }, player, get fieldFall() { return fieldFall; }, wayState: () => wayState(), get wayfind() { return wayfind; },   // 通路口の点検用(tools/probe_layers.py)
@@ -2736,12 +2816,31 @@ window.__app = {
 window.__app.seatView = SEATVIEW;   // 11/21 試験で前後を比べる(on を切ると前のまま)
 
 setTime(params.get('time') && TIMES[params.get('time')] ? params.get('time') : (ui.sel.time || 'day'));
+// 12/1 ガクつきの直し(持ち主「重くてガクつく」): 外野のフェンスの高さ(defense.fenceInfo。角度 1° ごとに光線を最大 170 本)を、タイトルで待っている間に少しずつ先に測っておく。
+//   前は打球を作る時(外野を守る時のホームランを出さない直し・フェンス際の判定)に初めての角度を測っていて、場面の始めが止まる元の 1 つだった。測る値は同じ。?nofencewarm=1 で前の形
+const FENCE_WARM = { a: -50 };
+// 12/1 タイトルの止まり(スマホ相当で 1.4 秒)の直し: 歩く人の道作りの終わり(walkers.finish → freeplay.visClear)が 1 こまで光線を何百本も見た目の模型に当て、
+//   大きい形はその場で BVH を作り、小さい形(三角 1,000 未満)は three の総当たりで当てていた。タイトルで待っている間に、動かない模型(球場・通路)の形の BVH を
+//   1 回 6 ms までずつ先に作っておく(小さい形も。BVH がある形は main.js の THREE.Mesh.raycast が速い当て方を使う。当たる所は同じ)。?norawwarm=1 で前の形
+const RAY_WARM = { list: null, i: 0, done: params.has('norawwarm') };
+function rayWarmStep(ms) {
+  if (!RAY_WARM.list) {
+    const L = new Set(), skip = /sky|glow|ivy|ground|terrain|paving|asphalt|grass|floor/i;   // freeplay.visClear が当てない形は作らない
+    for (const c of scene.children) if (c.name === 'StadiumDigitalModel' || c.name === 'passages') c.traverse((o) => { const g = o.geometry; if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && g && g.attributes.position && !g.morphAttributes.position && !g.boundsTree && !skip.test((o.name || '') + ' ' + ((o.material && o.material.name) || ''))) L.add(g); });
+    RAY_WARM.list = [...L];
+  }
+  const L = RAY_WARM.list, t0 = performance.now();
+  while (RAY_WARM.i < L.length && performance.now() - t0 < ms) { const g = L[RAY_WARM.i++]; if (!g.boundsTree && (g.index ? g.index.count : g.attributes.position.count) >= 24) { try { g.boundsTree = new MeshBVH(g, { maxLeafTris: 10 }); } catch (e) { /* 作れない形は今までどおり */ } } }
+  return RAY_WARM.i >= L.length;
+}
 function idleBuild() {
   if (params.has('noidlebuild')) return;
   const idle = !started || overlayOn;
   if (!idle || loadBusy || document.hidden) { setTimeout(idleBuild, 400); return; }
+  if (!RAY_WARM.done) { RAY_WARM.done = rayWarmStep(6); if (!RAY_WARM.done) { setTimeout(idleBuild, 30); return; } }
   const g = warpGen();
   if (g && !g.ready) { g.step(12); setTimeout(idleBuild, 30); return; }
+  if (defense && defense.fenceInfo && FENCE_WARM.a <= 50 && !params.has('nofencewarm')) { const t0 = performance.now(); try { while (FENCE_WARM.a <= 50 && performance.now() - t0 < 6) defense.fenceInfo(FENCE_WARM.a++); } catch (e) { FENCE_WARM.a = 99; } setTimeout(idleBuild, 30); return; }
   if (watch && !params.has('nowalkers')) {
     if (!watch.walkers) { try { watch.prepWalkers(); } catch (e) { console.warn('歩く人の準備', e); return; } }
     const W = watch.walkers;

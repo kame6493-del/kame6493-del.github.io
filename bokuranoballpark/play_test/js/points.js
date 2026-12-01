@@ -55,7 +55,7 @@ export function spend(n) {
   const f = Math.min(S.bp, n); S.bp -= f; let rest = n - f;
   for (const o of S.paid.slice().sort((a, b) => a.exp - b.exp)) { if (rest <= 0) break; const k = Math.min(Math.round(+o.n), rest); o.n = Math.round(+o.n) - k; rest -= k; }
   S.paid = S.paid.filter((o) => o.n > 0);
-  addLog(S, -n, f === n ? 'ガチャ' : f > 0 ? `ガチャ(有償 ${n - f})` : 'ガチャ(有償)');
+  addLog(S, -n, f === n ? 'ガチャ' : f > 0 ? `ガチャ(有償${n - f})` : 'ガチャ(有償)');
   save(S); return true;
 }
 // 有償の BP を足す(shop/shop.js から。購入の記録 tid ごとに 1 回だけ。同じ tid は足さない)。t は買った時(ストアの purchaseDate)。返り: 足した数
@@ -74,14 +74,14 @@ export function addPaid(n, tid, t, pid) {
 
 // ------------------------------------------------------------ 毎日の課題(日ごとに 3 つ。日付から決める = 誰でも同じ日は同じ課題)
 export const MISSIONS = [
-  { id: 'g3', name: '試合に 3 回出る', goal: 3, of: (g) => 1 },
-  { id: 'fine', name: 'ファインプレーを 1 つ', goal: 1, of: (g) => g.fine || 0 },
-  { id: 'noerr', name: '失策なしで 1 試合を終える', goal: 1, of: (g) => (g.e === 0 && (g.po + g.a) > 0 ? 1 : 0) },
-  { id: 'uzr', name: 'UZR をプラスで 1 試合を終える', goal: 1, of: (g) => (g.uzr > 0 ? 1 : 0) },
-  { id: 'po6', name: 'アウトを 6 つ取る(刺殺)', goal: 6, of: (g) => g.po || 0 },
-  { id: 'a2', name: '補殺を 2 つ', goal: 2, of: (g) => g.a || 0 },
+  { id: 'g3', name: '試合に3回出る', goal: 3, of: (g) => 1 },
+  { id: 'fine', name: 'ファインプレーを1つ', goal: 1, of: (g) => g.fine || 0 },
+  { id: 'noerr', name: '失策なしで1試合を終える', goal: 1, of: (g) => (g.e === 0 && (g.po + g.a) > 0 ? 1 : 0) },
+  { id: 'uzr', name: 'UZR をプラスで1試合を終える', goal: 1, of: (g) => (g.uzr > 0 ? 1 : 0) },
+  { id: 'po6', name: 'アウトを6つ取る(刺殺)', goal: 6, of: (g) => g.po || 0 },
+  { id: 'a2', name: '補殺を2つ', goal: 2, of: (g) => g.a || 0 },
   { id: 'dive', name: '飛び込んで捕る', goal: 1, of: (g) => g.dive || 0 },
-  { id: 'g5', name: '試合に 5 回出る', goal: 5, of: (g) => 1 },
+  { id: 'g5', name: '試合に5回出る', goal: 5, of: (g) => 1 },
 ];
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 function rollMissions(S) {
@@ -94,11 +94,11 @@ export function missions() { const S = load(); if (rollMissions(S)) save(S); ret
 
 // ------------------------------------------------------------ 12/1 毎週の課題(月曜から日曜。週ごとに 3 つ。ごほうびは 1 回の券 1 枚ずつ)
 export const WEEKLY = [
-  { id: 'wg15', name: '今週 試合に 15 回出る', goal: 15, of: (g) => 1 },
-  { id: 'wfine5', name: '今週 ファインプレーを 5 つ', goal: 5, of: (g) => g.fine || 0 },
-  { id: 'wnoerr5', name: '今週 失策なしの試合を 5 つ', goal: 5, of: (g) => (g.e === 0 && (g.po + g.a) > 0 ? 1 : 0) },
-  { id: 'wuzr5', name: '今週 UZR プラスの試合を 5 つ', goal: 5, of: (g) => (g.uzr > 0 ? 1 : 0) },
-  { id: 'wdive3', name: '今週 飛び込んで 3 回捕る', goal: 3, of: (g) => g.dive || 0 },
+  { id: 'wg15', name: '今週試合に15回出る', goal: 15, of: (g) => 1 },
+  { id: 'wfine5', name: '今週ファインプレーを5つ', goal: 5, of: (g) => g.fine || 0 },
+  { id: 'wnoerr5', name: '今週失策なしの試合を5つ', goal: 5, of: (g) => (g.e === 0 && (g.po + g.a) > 0 ? 1 : 0) },
+  { id: 'wuzr5', name: '今週 UZR プラスの試合を5つ', goal: 5, of: (g) => (g.uzr > 0 ? 1 : 0) },
+  { id: 'wdive3', name: '今週飛び込んで3回捕る', goal: 3, of: (g) => g.dive || 0 },
 ];
 export const WEEKLY_TIX = 1, WEEKLY_FULL_TITLE = 4;
 export const weekKey = (t) => { const d = t ? new Date(t) : new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d.getTime()); };

@@ -21,10 +21,10 @@ import COS, { ZK_STEPS, ZK_REWARD, CAT as COS_CAT } from './cosmetics.js';
 const KEY = 'r4walk.gacha.plus.v1';
 export const HALF = 50, DAILY_SHARE = 0.25;
 export const STEPS = [
-  { cost: 900, sure: { 9: { SR: 0.8, SSR: 0.2 } }, txt: '10 回目 SR 以上' },
-  { cost: 900, sure: { 9: { SR: 0.7, SSR: 0.3 } }, txt: '10 回目 SR 以上(SSR 30%)' },
-  { cost: 1000, sure: { 8: { SR: 0.8, SSR: 0.2 }, 9: { SR: 0.8, SSR: 0.2 } }, txt: 'SR 以上 2 枚' },
-  { cost: 1000, sure: { 8: { SR: 0.8, SSR: 0.2 }, 9: { SR: 0.7, SSR: 0.3 } }, txt: 'SR 以上 2 枚(1 枚は SSR 30%)' },
+  { cost: 900, sure: { 9: { SR: 0.8, SSR: 0.2 } }, txt: '10回目 SR 以上' },
+  { cost: 900, sure: { 9: { SR: 0.7, SSR: 0.3 } }, txt: '10回目 SR 以上(SSR 30%)' },
+  { cost: 1000, sure: { 8: { SR: 0.8, SSR: 0.2 }, 9: { SR: 0.8, SSR: 0.2 } }, txt: 'SR 以上2枚' },
+  { cost: 1000, sure: { 8: { SR: 0.8, SSR: 0.2 }, 9: { SR: 0.7, SSR: 0.3 } }, txt: 'SR 以上2枚(1枚は SSR 30%)' },
   { cost: 1400, sure: { 9: { SSR: 1 } }, txt: 'SSR 確定' },
 ];
 export const TITLES = { glove: 'グラブ通', spike: 'スパイク通', band: 'リストバンド通', sleeve: 'スリーブ通', SSR: '金の収集家', all: '道具博士' };
@@ -80,19 +80,19 @@ function panelHtml() {
   const bp = G.Pt.balance(), st = stepNow(), half = halfOk(), Z = zukan(), dk = daily(G.Ev.pickup()), dx = dk && G.BY_ID[dk];
   const busy = G.isBusy();
   return `<div class="gpPanel">
-    ${half ? `<div class="gpHalf"><b>今日の 1 回目は半額</b><small>「1 回」が ${HALF} BP。日付が変わるとまた半額になります</small></div>` : ''}
-    <div class="gpStep"><div class="gpStepH"><b>ステップアップ 10 回</b><small>段 ${st.i + 1} / ${STEPS.length}</small></div>
+    ${half ? `<div class="gpHalf"><b>今日の1回目は半額</b><small>「1回」が${HALF} BP。日付が変わるとまた半額になります</small></div>` : ''}
+    <div class="gpStep"><div class="gpStepH"><b>ステップアップ10回</b><small>段${st.i + 1} / ${STEPS.length}</small></div>
       <ol class="gpDots">${STEPS.map((s, i) => `<li class="${i < st.i ? 'gone' : i === st.i ? 'now' : ''}${i === STEPS.length - 1 ? ' last' : ''}"><i>${i + 1}</i><small>${esc(s.txt)}</small></li>`).join('')}</ol>
-      <button class="gcPull gpStepBtn" data-pull="step"${busy || bp < st.cost ? ' disabled' : ''}>段 ${st.i + 1} を引く<small>${st.cost.toLocaleString()} BP ・ ${esc(st.txt)}</small></button></div>
-    ${dx ? `<div class="gpPk">${G.iconHtml(dk, 0, 'sm')}<span><b>今日のピックアップ</b><small>${esc(dx.name)} ・ SSR の中で ${Math.round(DAILY_SHARE * 100)}%(日替わり)</small></span></div>` : ''}
-    <button class="gpZkBtn" data-gp="zukan"><b>図鑑</b><small>${Z.all.got} / ${Z.all.n}${Z.titles.length ? ` ・ 称号 ${Z.titles.length}` : ''}</small><em>${esc(nextHint(Z))}</em></button>
+      <button class="gcPull gpStepBtn" data-pull="step"${busy || bp < st.cost ? ' disabled' : ''}>段${st.i + 1}を引く<small>${st.cost.toLocaleString()} BP・${esc(st.txt)}</small></button></div>
+    ${dx ? `<div class="gpPk">${G.iconHtml(dk, 0, 'sm')}<span><b>今日のピックアップ</b><small>${esc(dx.name)}・SSR の中で${Math.round(DAILY_SHARE * 100)}%(日替わり)</small></span></div>` : ''}
+    <button class="gpZkBtn" data-gp="zukan"><b>図鑑</b><small>${Z.all.got} / ${Z.all.n}${Z.titles.length ? `・称号${Z.titles.length}` : ''}</small><em>${esc(nextHint(Z))}</em></button>
   </div>`;
 }
 function nextHint(Z) {
   const nm = Z.ms && Z.ms.find((m) => !m.done);   // 12/1 次の節目(枠・称号)
-  if (nm) return `次の節目 ${nm.n} 種まで あと ${nm.n - Z.kinds}(${nm.rw.map((c) => (c.kind === 'frame' ? '枠' : '称号') + '「' + c.name + '」').join('・')})`;
+  if (nm) return `次の節目${nm.n}種まであと${nm.n - Z.kinds}(${nm.rw.map((c) => (c.kind === 'frame' ? '枠' : '称号') + '「' + c.name + '」').join('・')})`;
   const near = Z.bySlot.filter((b) => !b.done).sort((a, b) => (a.n - a.got) - (b.n - b.got))[0];
-  return near ? `${near.name} 一式まで あと ${near.n - near.got}` : (Z.all.got === Z.all.n ? '全部そろいました' : '');
+  return near ? `${near.name}一式まであと${near.n - near.got}` : (Z.all.got === Z.all.n ? '全部そろいました' : '');
 }
 export function afterRender(el, view) {
   if (!G || !el) return;
@@ -114,19 +114,19 @@ export function afterRender(el, view) {
 // 「出る物と確率」に足す: ステップアップの確定の表(道具ごと)・今日のピックアップ・半額
 function ratesExtra() {
   const tbls = []; const seen = {};
-  STEPS.forEach((s, i) => { for (const [k, t] of Object.entries(s.sure)) { const key = JSON.stringify(t); (seen[key] || (seen[key] = { t, where: [] })).where.push(`${i + 1} 段の ${+k + 1} 回目`); } });
-  const one = (t) => { const rows = []; for (const r of ['SSR', 'SR']) { if (!t[r]) continue; const w = G.withinRar(r); rows.push(`<tr class="h"><th colspan="3">${r} 合計 ${pct(t[r])}</th></tr>`); for (const x of G.ITEMS.filter((y) => y.rar === r)) rows.push(`<tr><td>${G.iconHtml(x.id, 0, 'sm')}</td><td>${esc(x.name)}</td><td class="p">${pct(t[r] * w[x.id])}</td></tr>`); } return rows.join(''); };
+  STEPS.forEach((s, i) => { for (const [k, t] of Object.entries(s.sure)) { const key = JSON.stringify(t); (seen[key] || (seen[key] = { t, where: [] })).where.push(`${i + 1}段の${+k + 1}回目`); } });
+  const one = (t) => { const rows = []; for (const r of ['SSR', 'SR']) { if (!t[r]) continue; const w = G.withinRar(r); rows.push(`<tr class="h"><th colspan="3">${r}合計${pct(t[r])}</th></tr>`); for (const x of G.ITEMS.filter((y) => y.rar === r)) rows.push(`<tr><td>${G.iconHtml(x.id, 0, 'sm')}</td><td>${esc(x.name)}</td><td class="p">${pct(t[r] * w[x.id])}</td></tr>`); } return rows.join(''); };
   const dk = daily(G.Ev.pickup()), dx = dk && G.BY_ID[dk];
   return `<div class="gpRates">
-    <h2 class="gcH">ステップアップ 10 回</h2>
-    <p class="gcNote">5 段で 1 周します(引くと次の段へ。5 段目の次は 1 段目)。確定の回のほかは 上の「1 回ごと」の表で決まります。天井の点・球場メダルは 1 回ごとに 1 つです。</p>
+    <h2 class="gcH">ステップアップ10回</h2>
+    <p class="gcNote">5段で1周します(引くと次の段へ。5段目の次は1段目)。確定の回のほかは上の「1回ごと」の表で決まります。天井の点・球場メダルは1回ごとに1つです。</p>
     <table class="gcT"><tr><th>段</th><th>BP</th><th>確定</th></tr>${STEPS.map((s, i) => `<tr><td>${i + 1}</td><td>${s.cost.toLocaleString()}</td><td>${esc(s.txt)}</td></tr>`).join('')}</table>
-    ${Object.values(seen).map((o) => `<details class="gpDet"><summary>${esc(o.where.join('・'))} の表</summary><table class="gcT">${one(o.t)}</table></details>`).join('')}
+    ${Object.values(seen).map((o) => `<details class="gpDet"><summary>${esc(o.where.join('・'))}の表</summary><table class="gcT">${one(o.t)}</table></details>`).join('')}
     <h2 class="gcH">今日のピックアップ・半額</h2>
-    <p class="gcNote">${dx ? `今日は「${esc(dx.name)}」。SSR が出た時、その中で この道具になる割合が ${Math.round(DAILY_SHARE * 100)}% です(上の表の数に入っています)。日付が変わると別の SSR に替わります。` : ''}
-    毎日最初の 1 回(「1 回」のボタン)は ${HALF} BP です。中身と確率は ふだんの 1 回と同じです。</p>
-    <p class="gcNote">図鑑の称号は 名前だけです。図鑑の節目(集めた種類の数)で もらえるのは 称号とカードの枠(見た目)だけです。道具・BP・券はもらえません。</p>
-    <p class="gcNote">☆(限界突破の星): Lv5 の道具が被ると ☆1〜☆5 が付き、札の縁が光ります。見た目だけで、能力は上がりません。</p></div>`;
+    <p class="gcNote">${dx ? `今日は「${esc(dx.name)}」。SSR が出た時、その中でこの道具になる割合が${Math.round(DAILY_SHARE * 100)}%です(上の表の数に入っています)。日付が変わると別の SSR に替わります。` : ''}
+    毎日最初の1回(「1回」のボタン)は${HALF} BP です。中身と確率はふだんの1回と同じです。</p>
+    <p class="gcNote">図鑑の称号は名前だけです。図鑑の節目(集めた種類の数)でもらえるのは称号とカードの枠(見た目)だけです。道具・BP・券はもらえません。</p>
+    <p class="gcNote">☆(限界突破の星): Lv5の道具が被ると☆1〜☆5が付き、札の縁が光ります。見た目だけで、能力は上がりません。</p></div>`;
 }
 // ---------------------------------------------------------------- 図鑑の画面(ガチャの画面の上に重ねる)
 function zukanHtml() {
@@ -136,19 +136,19 @@ function zukanHtml() {
     ${msHtml(Z)}
     <div class="gpTitles">${Object.entries(TITLES).map(([k, n]) => { const on = Z.titles.includes(n); const b = Z.bySlot.find((x) => x.k === k);
       const left = b ? b.n - b.got : k === 'SSR' ? Z.ssr.n - Z.ssr.got : Z.all.n - Z.all.got;
-      return `<span class="${on ? 'on' : ''}"><b>${esc(n)}</b><small>${on ? '手に入れた' : `${b ? esc(b.name) + ' 一式' : k === 'SSR' ? 'SSR 全部' : '全部'}まで あと ${left}`}</small></span>`; }).join('')}</div>
-    ${Z.bySlot.map((b) => `<h2 class="gcH">${esc(b.name)} <small>${b.got} / ${b.n}${b.done ? ' ・ そろった' : ` ・ あと ${b.n - b.got}`}</small></h2>
+      return `<span class="${on ? 'on' : ''}"><b>${esc(n)}</b><small>${on ? '手に入れた' : `${b ? esc(b.name) + ' 一式' : k === 'SSR' ? 'SSR 全部' : '全部'}まであと${left}`}</small></span>`; }).join('')}</div>
+    ${Z.bySlot.map((b) => `<h2 class="gcH">${esc(b.name)} <small>${b.got} / ${b.n}${b.done ? '・そろった' : `・あと${b.n - b.got}`}</small></h2>
       <div class="gpZkRar">${b.rar.map((r) => `<span class="r${r.r}">${r.r} ${r.got}/${r.n}</span>`).join('')}</div>
       <div class="gpZkGrid">${G.ITEMS.filter((x) => x.slot === b.k).map((x) => S.own[x.id] ? `<i class="gpZkI" title="${esc(x.name)}">${G.iconHtml(x.id, S.own[x.id].lv, 'sm', G.starOf ? G.starOf(S.own[x.id]) : 0)}</i>` : `<i class="gpZkI no r${x.rar}"><em>${x.rar}</em></i>`).join('')}</div>`).join('')}
-    <p class="gcNote">一式の称号は名前だけです。節目の称号と枠は 選手カードで使えます(見た目だけ。道具・BP・券は付きません)。まだ持っていない道具は形を伏せています。</p></div></div>`;
+    <p class="gcNote">一式の称号は名前だけです。節目の称号と枠は選手カードで使えます(見た目だけ。道具・BP・券は付きません)。まだ持っていない道具は形を伏せています。</p></div></div>`;
 }
 // 12/1 図鑑の節目(集めた種類の数 → 称号・カードの枠)と ☆ の合計・次の新しい道具
 function msHtml(Z) {
   const nw = G.nextWave ? G.nextWave() : null, d = nw ? new Date(nw.f) : null;
   const rw = (m) => m.rw.map((c) => `<span class="gpRw ${c.kind}">${c.kind === 'frame' ? `<i class="lkSw frame ${COS.frameClass(c.id)}"></i>枠` : '称号'}「${esc(c.name)}」</span>`).join('');
-  return `${Z.ms.length ? `<div class="gpMs"><b>図鑑の節目 <small>集めた ${Z.kinds} 種</small></b>${Z.ms.map((m) => `<div class="gpMsR${m.done ? ' on' : ''}"><em>${m.n}</em><span>${rw(m)}</span><small>${m.done ? '手に入れた' : `あと ${m.n - Z.kinds}`}</small></div>`).join('')}
+  return `${Z.ms.length ? `<div class="gpMs"><b>図鑑の節目 <small>集めた${Z.kinds}種</small></b>${Z.ms.map((m) => `<div class="gpMsR${m.done ? ' on' : ''}"><em>${m.n}</em><span>${rw(m)}</span><small>${m.done ? '手に入れた' : `あと${m.n - Z.kinds}`}</small></div>`).join('')}
     <small class="gpMsN">見た目だけのごほうびです(選手カードの枠と称号)。道具・BP・券はもらえません。</small></div>` : ''}
-    <div class="gpZkSub">${Z.stars ? `<span>☆ の合計 ${Z.stars}</span>` : ''}${d ? `<span>次の新しい道具: ${d.getMonth() + 1}/${d.getDate()} から ${nw.n} 種</span>` : ''}</div>`;
+    <div class="gpZkSub">${Z.stars ? `<span>☆の合計${Z.stars}</span>` : ''}${d ? `<span>次の新しい道具: ${d.getMonth() + 1}/${d.getDate()}から${nw.n}種</span>` : ''}</div>`;
 }
 let hooked = null;
 export function hook(el) {

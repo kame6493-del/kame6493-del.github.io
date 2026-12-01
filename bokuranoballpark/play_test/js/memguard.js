@@ -88,7 +88,7 @@ export function memGuard({ renderer, gfx, touch, getSound, getQuality, setQualit
     }
   }
   function reopenLight() {
-    try { store(K_SAFE, Math.max(2, api.safe)); store('r4walk.q2', touch ? 'auto' : 'lite'); store('r4walk.autoLv', 0); } catch (e) { }
+    try { store(K_SAFE, Math.max(2, api.safe)); store('r4walk.lite', true);   /* 12/1 画質の段と分けた「軽量版」を入れて開き直す(前は r4walk.q2 を 自動・軽量 にしていた。中身は同じ) */ store('r4walk.autoLv', 0); } catch (e) { }
     stopBeat(); api.leaving = true;
     location.reload();
   }
@@ -147,7 +147,7 @@ export function memGuard({ renderer, gfx, touch, getSound, getQuality, setQualit
       if (!tr || now() - tr.t > 10 * 60 * 1000) tr = { n: 0, t: now() };
       if (tr.n >= 2) {
         api.resumed = 'gave_up';
-        toast('端末の記憶が足りず、守備の途中で止まってしまいました。<br>一時停止の「画質」を「軽量」にすると遊びやすくなります。', 7000);
+        toast('端末の記憶が足りず、守備の途中で止まってしまいました。<br>一時停止の「軽量版」を入れると遊びやすくなります。', 7000);
         return;
       }
       tr.n++; try { localStorage.setItem(K_TRY, JSON.stringify(tr)); } catch (e) { }
