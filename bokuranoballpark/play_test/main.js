@@ -13,7 +13,7 @@ import { Replay } from './js/replay.js';
 import { KIT } from './js/figures.js';
 import { Crowd, fixSeatsGen, fixSeatsVisualGen, fixSeatsSideGen, seatDownhillGen } from './js/crowd.js';   // 11/21 席の直しは読み込みの間に少しずつ(固まりの直し)
 import { Athlete as Person, loadAthletes, updateAthletes, setAthleteLod, setAthleteDetail } from './js/athletes.js';
-import { createGfx, QUALS, QUAL_ORDER, TOUCH_ORDER } from './js/gfx.js';   // 見た目の作り(画質の段・空・影・後処理・材質。docs/画質の引き継ぎ.md)
+import { createGfx, QUALS, QUAL_ORDER } from './js/gfx.js';   // 見た目の作り(画質の段・空・影・後処理・材質。docs/画質の引き継ぎ.md)
 import { Defense } from './js/defense.js';
 import { buildMitt, mittColor, loadMittModel } from './js/fpmitt.js';   // 11/28 夜 一人称のミット(捕手・一塁)
 import { Play } from './js/play.js';
@@ -77,34 +77,24 @@ const load = (k, d) => { try { const s = localStorage.getItem(k); return s ? JSO
 
 // ---------------------------------------------------------------- 描画の土台
 const canvas = $('view');
-// 12/1 持ち主「画質設定なんだけど デフォルトで普通にして 軽量版は違う感じで選べるようにして」(作業 qual1201): 画質の段と「軽量版」の入・切を分けた。
-//   段: PC は 最高・高画質・普通、スマホは 普通・自動。初めは誰でも「普通」(前のスマホの初めは「自動」)。押して選んだ段だけ r4walk.q3 に覚える。
-//   軽量版: 入れると PC は前の「軽量」(lite の模型・影なし・細かさ 1.25・観客を軽く)、スマホは「自動」を段 2(前の「軽量」と同じ細かさ)までに抑えた形
-//   (重ければさらに下がる・遠くの小物を描かない)。r4walk.lite に覚える。
-//   前の r4walk.q2 からは自分で選んだと分かる物だけ引き継ぐ(軽量 → 軽量版・PC の最高/高画質・スマホの標準)。前の初めの値(スマホの自動・PC の標準)は「普通」。
-//   落ちるのを防ぐ仕組み(js/memguard.js)は前のまま: 落ちた次の起動・描く所が失われた時は「普通」を「自動」(記憶の天井つき)へ下げ(覚えない)、開き直す時は軽量版を入れる。
-//   ?q=lite で軽量版・?q=std 等で段(どちらも覚えない)、?lite=0/1
-const QUAL_TIERS = IS_TOUCH ? TOUCH_ORDER : QUAL_ORDER;
-const LITE_Q = IS_TOUCH ? 'auto' : 'lite', LITE_CAP = 2;
+// 12/1 夕 持ち主「オプション設定を追加してください あと自動化じゃなくて 標準 軽量の2つにしてください デフォルトは標準にしてください」(作業 opt1201):
+//   画質は PC もスマホも「標準」「軽量」の 2 つだけ(r4walk.q4 に覚える)。初めは「標準」。標準 = 前の「普通」、軽量 = 前の「軽量版」(PC は lite・スマホは自動の段 2 で止めた形。js/gfx.js)。
+//   自動(重さで上げ下げ)・最高・高画質の札は出さない。落ちた時も勝手に下げない(js/memguard.js が「軽量にする / このまま」を聞く)。
+//   前の保存からの引き継ぎ: 軽量版を入れていた(r4walk.lite が入)・それより前の r4walk.q2 が軽量 → 「軽量」。それ以外(最高・高画質・普通・自動)は「標準」。
+//   ?q=lite・?q=std(試験では ?q=high なども)・?lite=0/1 は覚えない。前の形(12/1 昼 qual1201)は _bak_opt1201/main.js
+const QUAL_TIERS = QUAL_ORDER;   // 12/1 16:30 ['lite', 'std', 'high'](軽量・標準・高画質(重め))。前に PC で最高・高画質を選んでいた人は高画質へ引き継ぐ
 const QUAL_PINNED = params.has('q') || params.has('lite');
-let qualBase = (() => {
-  const pq = params.get('q');
-  if (pq && pq !== 'lite' && QUALS[pq]) return pq;
-  const q3 = load('r4walk.q3', null); if (QUAL_TIERS.includes(q3)) return q3;
-  const q2 = load('r4walk.q2', null);
-  if (q3 == null && (IS_TOUCH ? q2 === 'std' : (q2 === 'ultra' || q2 === 'high'))) return q2;
-  return 'std';
+let quality = (() => {
+  const pq = params.get('q'); if (pq && QUALS[pq]) return pq;
+  if (params.has('lite')) return params.get('lite') !== '0' ? 'lite' : 'std';
+  const q4 = load('r4walk.q4', null); if (QUAL_TIERS.includes(q4)) return q4;
+  const lv = load('r4walk.lite', null);
+  const q2 = load('r4walk.q2', null), q3 = load('r4walk.q3', null), HI = ['ultra', 'high'];
+  const q = (lv != null ? !!lv : q2 === 'lite') ? 'lite' : !IS_TOUCH && (HI.includes(q3) || (q3 == null && HI.includes(q2))) ? 'high' : 'std';
+  store('r4walk.q4', q);   // 引き継いだ値を新しい置き場に(前の r4walk.q2・q3・lite は消さない)
+  return q;
 })();
-let liteMode = (() => {
-  if (params.has('lite')) return params.get('lite') !== '0';
-  if (params.has('q')) return params.get('q') === 'lite';
-  const v = load('r4walk.lite', null); if (v != null) return !!v;
-  return load('r4walk.q2', null) === 'lite';
-})();
-let memForced = null;   // 落ちるのを防ぐ仕組み(memguard)が下げた段。この起動の間だけ
-const effQ = () => (liteMode ? LITE_Q : memForced && qualBase === 'std' ? memForced : qualBase);
-let quality = effQ();
-const LITEQ = (q) => q === 'lite' || q === 'auto' || (q === 'std' && IS_TOUCH && !params.has('touchfull'));   // 11/26 記憶: スマホの「標準」も lite の模型(重い模型と 4096 の影で 1.4GB を超え、iOS で落ちる。?touchfull=1 で前の形)
+const LITEQ = (q) => q === 'lite' || q === 'auto' || ((q === 'std' || q === 'high') && IS_TOUCH && !params.has('touchfull'));   // 12/1 16:30 スマホの「高画質(重め)」も模型は lite の glb(重い模型は iOS で落ちた。細かさ・影・距離で一段上げる。js/gfx.js の TOUCH_HIGH)   // 11/26 記憶: スマホの「標準」も lite の模型(重い模型と 4096 の影で 1.4GB を超え、iOS で落ちる。?touchfull=1 で前の形)
 //   // 自動も模型は軽量と同じ lite の glb(中の建物は読まない)   // PC の初めは「標準」(11/18 持ち主「Chrome ちょっと重い」。高画質・最高は選んだ人だけ、選んだ段は覚える)
 const MODEL_LITE = LITEQ(quality);   // 12/1 読んだ模型が lite か(PC で軽量版を切り替えた時、模型は次に開いた時から)
 const NO_IN = (q) => LITEQ(q) && params.has('nolitein');   // 11/21 共通: スマホ(軽量・自動)でも中の建物 interior.glb を読む(コンコース・売店・トイレの道)。?nolitein=1 で前の形(読まない)
@@ -134,7 +124,6 @@ const gfx = createGfx({ renderer, scene, camera, sun, hemi, dome: INDOOR_ST, tou
   onAuto: (Q) => setAthleteLod(Q.lod),
   openView: () => { try { return mode !== 'walk' || (player.pos.y < 0.8 && Math.hypot(player.pos.x, player.pos.z + 45) < 110) || nearestSeat(4) >= 0; } catch (e) { return true; } } });   // 席・グラウンドにいる時は、屋内の物を近くだけ描く
 setAthleteDetail(gfx.fabric, 0);
-gfx.setLiteCap(liteMode && IS_TOUCH ? LITE_CAP : null);   // 12/1 スマホの軽量版は「自動」を段 2 まで
 gfx.setQuality(quality);
 const nightLights = [];
 let glowSprites = null;
@@ -731,7 +720,7 @@ async function loadIvy(which) {
 function setQuality(q, first) {
   if (!QUALS[q]) q = 'std';
   quality = q;
-  // 12/1 ここでは覚えない(段は chooseTier、軽量版は setLiteMode が押した時だけ覚える。前は読み込みの途中や memguard の切り替えでも r4walk.q2 に書いていた)
+  // 12/1 ここでは覚えない(12/1 夕 押した時だけ setQualPref が覚える。前は読み込みの途中や memguard の切り替えでも r4walk.q2 に書いていた)
   const std = !LITEQ(q);
   gfx.setQuality(q);   // 画面の細かさ・影・後処理・地面の細かさ
   gfx.setTime(TIMES[timeKey], timeKey);
@@ -747,28 +736,21 @@ function setQuality(q, first) {
   if (gimmicks) gimmicks.setLite(!std);
   syncQualUI();
 }
-// 12/1 画質の段を押した(作業 qual1201)。軽量版が入っていたら切って、その段にする
-function chooseTier(k) {
-  qualBase = k; memForced = null;
-  if (!QUAL_PINNED) store('r4walk.q3', k);
-  if (liteMode) { setLiteMode(false); return; }
-  setQuality(effQ());
+// 12/1 夕 画質を選んだ(オプション・一時停止の「画質」・タイトルの案内・落ちた後の案内)。選んだ時だけ覚える(作業 opt1201)
+function setQualPref(k) {
+  if (!QUAL_TIERS.includes(k)) k = 'std';
+  if (!QUAL_PINNED) store('r4walk.q4', k);
+  setQuality(k);
 }
-// 12/1 軽量版の入・切(設定の #liteBtn・タイトルの案内)
-function setLiteMode(on) {
-  liteMode = !!on;
-  if (!QUAL_PINNED) store('r4walk.lite', liteMode);
-  gfx.setLiteCap(liteMode && IS_TOUCH ? LITE_CAP : null);
-  setQuality(effQ());
+const setLiteMode = (on) => setQualPref(on ? 'lite' : 'std');   // 前の呼び名(外から呼ぶ物のために残す)
+// PC で模型を読み替えるのは次に開いた時から(画面の細かさと影はすぐ変わる)
+function qualNote() {
+  return !IS_TOUCH && LITEQ(quality) !== MODEL_LITE ? (quality === 'lite' ? '画面の細かさと影はすぐ軽くなります。球場の模型は次に開いた時から軽い物になります。' : '画面の細かさと影はすぐ戻ります。球場の模型は次に開いた時から元の物になります。') : '';
 }
 function syncQualUI() {
-  const shown = liteMode ? qualBase : quality;
-  document.querySelectorAll('#quals .btn').forEach((b) => b.classList.toggle('on', b.dataset.k === shown));
-  const qs = $('quals'); if (qs) qs.classList.toggle('qDim', liteMode);
-  const lb = $('liteBtn');
-  if (lb) { lb.classList.toggle('on', liteMode); lb.setAttribute('aria-checked', liteMode ? 'true' : 'false'); const s = lb.querySelector('.lsState'); if (s) s.textContent = liteMode ? '入' : '切'; }
-  const nt = $('liteNote');
-  if (nt) nt.textContent = !IS_TOUCH && LITEQ(quality) !== MODEL_LITE ? (liteMode ? '画面の細かさと影はすぐ軽くなります。球場の模型は次に開いた時から軽い物になります。' : '画面の細かさと影はすぐ戻ります。球場の模型は次に開いた時から元の物になります。') : (liteMode ? '画質の段は使わずに、軽く動く形で描きます。段を押すと軽量版を切ってその段にします。' : '');
+  document.querySelectorAll('#quals .btn,[data-qual]').forEach((b) => { const on = (b.dataset.qual || b.dataset.k) === quality; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const nt = $('liteNote'); if (nt) nt.textContent = qualNote();
+  for (const el of document.querySelectorAll('[data-qualnote]')) el.textContent = qualNote();
 }
 
 // ---------------------------------------------------------------- 観客(js/crowd.js。近くは人の形・遠くは板。引き継ぎは docs/観客の引き継ぎ.md)
@@ -2043,13 +2025,12 @@ for (const [v, label] of [[1, '満員'], [0.7, 'ふつう'], [0.4, '空いてい
   b.addEventListener('click', (e) => { e.stopPropagation(); sound.setFill(v); store('r4walk.fill', v); document.querySelectorAll('#fills button').forEach((x) => x.classList.toggle('on', +x.dataset.v === v)); });
   $('fills').appendChild(b);
 }
-for (const k of QUAL_TIERS) {   // 12/1 段は PC 最高・高画質・普通、スマホ 普通・自動(軽量は下の「軽量版」の入・切へ。作業 qual1201)
+for (const k of QUAL_TIERS) {   // 12/1 夕 画質は 標準・軽量 の 2 つ(PC もスマホも。作業 opt1201)
   const b = document.createElement('button');
   b.dataset.k = k; b.textContent = QUALS[k].label;
-  b.addEventListener('click', (e) => { e.stopPropagation(); chooseTier(k); });
+  b.addEventListener('click', (e) => { e.stopPropagation(); setQualPref(k); });
   $('quals').appendChild(b);
 }
-{ const lb = $('liteBtn'); if (lb) lb.addEventListener('click', (e) => { e.stopPropagation(); setLiteMode(!liteMode); }); }
 let soundOn = !params.has('mute');
 $('crowdBtn').addEventListener('click', (e) => { e.stopPropagation(); setCrowd(!crowdOn); });
 $('soundBtn').addEventListener('click', (e) => { e.stopPropagation(); setSound(!soundOn); });
@@ -2062,28 +2043,26 @@ function setSound(on) {
 document.querySelectorAll('#times button,#quals button').forEach((b) => b.classList.add('btn'));
 
 const sound = new Sound();
-const memg = memGuard({ renderer, gfx, touch: IS_TOUCH, getSound: () => sound, getQuality: () => quality, setQuality: (q) => { memForced = q; setQuality(effQ()); }, store, load });   // 12/1 memguard が下げた段はこの起動の間だけ(覚えない)   // 11/26 記憶の見張り(js/memguard.js)
+const memg = memGuard({ renderer, touch: IS_TOUCH, getSound: () => sound, getQuality: () => quality, chooseQuality: (q) => setQualPref(q), restoreGfx: () => gfx.restore() });   // 11/26 記憶の見張り(js/memguard.js)。12/1 夕 勝手に画質を下げない・落ちた後は「軽量にする / このまま」を聞く
 // 12/1 タイトルの小さな案内「重い時は軽量版へ」(作業 qual1201): 前に遊んだ時に動きが重かった(遊んでいる間の 1 秒 35 こま未満が 20 秒のうち半分以上)・落ちた時だけ出す。
 //   押すと軽量版を入れる。× で閉じると、その後にまた重かった時まで出さない(落ちた印での案内は 14 日出さない)。軽量版が入っている時・?q= ?lite= ?nolitehint=1 では出さない
 const SLOW = { play: 0, slow: 0, saved: false };
 function slowTick(f) {
-  if (liteMode || QUAL_PINNED || window.__app.manual) return;
+  if (quality === 'lite' || QUAL_PINNED || window.__app.manual) return;
   SLOW.play++; if (f < 35) SLOW.slow++;
   if (!SLOW.saved && SLOW.play >= 20 && SLOW.slow * 2 >= SLOW.play) { SLOW.saved = true; store('r4walk.slowSeen', { t: Date.now(), fps: Math.round(f), q: quality }); }
 }
-function wantLiteHint() {
-  if (liteMode || QUAL_PINNED) return false;
+function wantLiteHint() {   // 12/1 夕 重かった時だけ(落ちた時は js/memguard.js の案内が聞く)
+  if (quality === 'lite' || QUAL_PINNED) return false;
   const off = +load('r4walk.liteHintOff', 0) || 0, s = load('r4walk.slowSeen', null), now = Date.now();
-  const slow = !!(s && s.t && now - s.t < 14 * 864e5 && s.t > off);
-  const crash = !!(memg.crashed || memg.lost > 0 || (!memg.ios && memg.safe > 0)) && now - off > 14 * 864e5;
-  return slow || crash;
+  return !!(s && s.t && now - s.t < 14 * 864e5 && s.t > off);
 }
 const liteHint = (() => {
   const t = $('loadtxt'); if (!t || params.has('nolitehint')) return null;
   const el = document.createElement('div'); el.id = 'liteHint'; el.className = 'liteHint hide';
-  el.innerHTML = '<span class="lhTx">重い時は<b>軽量版</b>へ</span><button type="button" class="lhOn">軽量版にする</button><button type="button" class="lhX" aria-label="閉じる">×</button>';
+  el.innerHTML = '<span class="lhTx">重い時は画質を<b>軽量</b>へ</span><button type="button" class="lhOn">軽量にする</button><button type="button" class="lhX" aria-label="閉じる">×</button>';
   t.after(el);
-  el.querySelector('.lhOn').addEventListener('click', (e) => { e.stopPropagation(); setLiteMode(true); el.classList.add('hide'); toast('軽量版にしました', '一時停止の「軽量版」でいつでも切れます', { ms: 2600 }); });
+  el.querySelector('.lhOn').addEventListener('click', (e) => { e.stopPropagation(); setQualPref('lite'); el.classList.add('hide'); toast('画質を軽量にしました', 'オプションの「画質」でいつでも戻せます', { ms: 2600 }); });
   el.querySelector('.lhX').addEventListener('click', (e) => { e.stopPropagation(); store('r4walk.liteHintOff', Date.now()); el.classList.add('hide'); });
   setInterval(() => { const tt = $('title'), show = !!(tt && !tt.classList.contains('hide') && window.__app && window.__app.ready && wantLiteHint()); if (el.classList.contains('hide') === show) el.classList.toggle('hide', !show); }, 1000);
   return el;
@@ -2133,6 +2112,7 @@ function applyVolumes() {
 function startMode(sel) {
   try { memg.playing(sel); } catch (e) { /* 11/28 守備の最中に落ちた時にもう一度始めるための印(js/memguard.js) */ }
   start();
+  if (sound.wake) sound.wake();   // 12/1 タイトルで止めた球場の音を戻す(js/audio.js)
   lap.state = 'idle';   // 前のモードで測りかけの一周は持ち越さない
   leaveMode();
   if (watch && watch.on) watch.stop();   // 観戦はワープ(leaveMode)では止めない。モードを替える時・タイトルへ戻る時だけ止める
@@ -2231,6 +2211,7 @@ function toTitle() {
   hud(null); releasePointer();
   if (mokuhyo) mokuhyo.onTitle();
   warp(0, true);
+  if (sound.titleQuiet) sound.titleQuiet();   // 12/1 球場の音(歓声・応援歌・ループ・実況・予約の音)を 0.25 秒で全部止める(js/audio.js)。タイトルの BGM は残る
 }
 
 // ---------------------------------------------------------------- ループ
@@ -2784,7 +2765,7 @@ $('pzReplay').addEventListener('click', (e) => { e.stopPropagation(); const R = 
 // ---------------------------------------------------------------- 試験用の入口(自動テストと撮影で使う)
 window.__app = {
   ready: false, manual: false, get warming() { return loadBusy; }, WARPS, TIMES, P, DOORS, VIEWS, get solids() { return propSolids; },   // 11/22 夜 置いた物の当たり判定(試験で見る)
-  warp, setTime, setQuality, setLiteMode, get qual() { return { base: qualBase, lite: liteMode, mem: memForced, q: quality }; }, setPhoto, athleteLod: (v) => setAthleteLod(v), start, simulate, setCrowd, sit, standUp, doAction, nearestSeat, seatY: (i) => seats.y[i],
+  warp, setTime, setQuality, setLiteMode, setQualPref, qualNote, qualTiers: QUAL_TIERS, get qual() { return { q: quality, lite: quality === 'lite', pinned: QUAL_PINNED }; }, setPhoto, athleteLod: (v) => setAthleteLod(v), start, simulate, setCrowd, sit, standUp, doAction, nearestSeat, seatY: (i) => seats.y[i],
   setView, cycleView, startMode, toTitle, get ui() { return ui; }, get overlay() { return overlayOn; },
   get fps() { return fpsVal; }, soilMats, gfx, get renderer() { return renderer; }, get scene() { return scene; },
   get bvh() { return bvh; }, get places() { return places; }, THREE, get falls() { return falls; }, player, get fieldFall() { return fieldFall; }, wayState: () => wayState(), get wayfind() { return wayfind; },   // 通路口の点検用(tools/probe_layers.py)
@@ -2811,6 +2792,7 @@ window.__app = {
     return (performance.now() - t0) / n;
   },
   info() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+  warmObjs: (objs) => compileSliced(objs),   // 12/1 オンライン対戦の VS の札の間に、隠れている物のシェーダーも先に作る(js/versus.js。守備の途中で作って止まっていた)
   camera, scene, renderer, sound,
 };
 window.__app.seatView = SEATVIEW;   // 11/21 試験で前後を比べる(on を切ると前のまま)

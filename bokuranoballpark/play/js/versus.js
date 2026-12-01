@@ -32,6 +32,12 @@ const LIVE_KEY = 'r4walk.vs.live';   // 11/30 夜 対戦中の印(切断を次�
 const WAIT_MS = 8000;                                                   // 相手を待つのは 1 球 8 秒まで
 const MATCH_WAIT_MS = Math.max(2, +(params.get('vswait') || 20)) * 1000; // マッチングの待ち(20 秒でボットへ)
 const PLAY_CAP = 12;                                                    // 1 球は打ってから 12 秒で打ち切る
+const OLDHUD = params.has('vsoldhud');
+// 12/1 持ち主「自分は今 14勝0敗1分なのに、勝ち越しランキングでは 9-0-1」: 端末の戦績は対戦が終わると必ず足すが、ランキングは 2 人の結果(z)がそろった時だけ足す。
+//   前はそろうのを 4 秒しか待たず、来なければランキングに入れないままだった。待ちを 25 秒に延ばし、それでも来ない対戦は「確定待ち」(rec.pend)に残して、
+//   対戦の画面を開いた時・起動した時・対戦の後に m/{mid}/{相手} を読み直してランキングに足す(ルールが 20 秒に 1 回なので 1 件ずつ)。
+//   ルールはランキングに足す時に 2 人の z がサーバーに残っていることを見るので、自分の m は 60 秒で消さず 30 分残す(相手も確かめられるように)
+const VERIFY_MS = +(params.get('vsverify') || 25) * 1000, KEEP_MS = (+(params.get('vskeep') || 30 * 60)) * 1000, RANK_GAP_MS = 21000;   // 12/1 帯の前の書き方(試験で比べる)
 const FRESH_MS = 15000, STALE_MS = 60000, HB_MS = 4000, POLL_MS = 500, Q_POLL_MS = 1000;
 export const POS7 = ['1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
 const OFS = ['LF', 'CF', 'RF'];
@@ -219,9 +225,9 @@ const uTxt = (n) => (n >= 0 ? '+' : '−') + (Math.abs(n) / 100).toFixed(2);
 
 // ------------------------------------------------------------ 戦績(端末)
 function loadRec() {
-  const d = { v: 1, w: 0, l: 0, d: 0, bw: 0, bl: 0, bd: 0, uz: 0, ug: 0, ks: 0, kb: 0, rk: { w: 0, l: 0, d: 0 }, ep: 0, want: 'any', hist: [] };   // uz: 対戦の UZR の合計(×100。ボット戦・無効試合は数えない)、ug: その試合数
+  const d = { v: 1, w: 0, l: 0, d: 0, bw: 0, bl: 0, bd: 0, uz: 0, ug: 0, ks: 0, kb: 0, rk: { w: 0, l: 0, d: 0 }, ep: 0, want: 'any', hist: [], pend: [], del: [], done: [], nc: 0, rkT: 0 };   // uz: 対戦の UZR の合計(×100。ボット戦・無効試合は数えない)、ug: その試合数
   const j = LS.get(KEY, null);
-  return j && typeof j === 'object' ? { ...d, ...j, rk: { ...d.rk, ...(j.rk || {}) }, hist: Array.isArray(j.hist) ? j.hist : [] } : d;
+  return j && typeof j === 'object' ? { ...d, ...j, rk: { ...d.rk, ...(j.rk || {}) }, hist: Array.isArray(j.hist) ? j.hist : [], pend: Array.isArray(j.pend) ? j.pend : [], del: Array.isArray(j.del) ? j.del : [], done: Array.isArray(j.done) ? j.done : [] } : d;
 }
 // BP(points.js の r4walk.bp.v1 に足す。points.js の決まりと同じ書き方: bp・total・log)
 export function earnVs(o, bot) {
@@ -282,6 +288,7 @@ class Versus {
     this.wait();
     addEventListener('pagehide', () => this.quitBeacon());
     setTimeout(() => this.penalizeDrop(), 3000);
+    setTimeout(() => this.rankSweep(), 9000);   // 12/1 確定待ちの対戦をランキングへ
   }
   // 11/30 夜 持ち主「切断した方が敗北になるように 切断されたら無効試合に」:
   //   対戦の途中で窓を閉じた・通信が切れた・アプリが落ちた人は、次に開いた時に負けを数える(端末の戦績とランキング)。
@@ -294,7 +301,7 @@ class Versus {
     this.note('drop penalty ' + L.mid);
     let w = null;
     try { w = this.net.req(`m/${L.mid}/${L.me}`, 'PUT', { t: { '.sv': 'timestamp' }, n: this.name(), p: this.rec.want || 'any', i: 0, r: '', u: '', z: { o: 'q', a: 0, b: 0, c: '', e: '' } }).catch(() => {}); } catch (e) { /* */ }
-    Promise.resolve(w).then(() => this.sendRank({ mid: L.mid, opp: { uid: L.opp } }, 'l', 0));   // UZR は 0 で数える(切断した人のプラスは数えない)
+    Promise.resolve(w).then(() => this.sendRank({ mid: L.mid, opp: { uid: L.opp } }, 'l', 0)).then((r) => { if (r !== 'ok') { this.rec.pend.push({ mid: L.mid, opp: L.opp, o: 'l', a: 0, b: 0, c: '', e: '', t: Date.now(), ok: true, n: 0 }); LS.set(KEY, this.rec); } });   // UZR は 0 で数える(切断した人のプラスは数えない)
     this.dropNote = '前の対戦は途中で切れたので、負けになりました';
   }
   // career.js は index.html の <script> と同じ URL で読む(同じ物を 2 つ作らない。版の印が変わっても追いかける)
@@ -433,7 +440,7 @@ class Versus {
     if (modes && !modes.querySelector('[data-mode="versus"]')) {
       const b = document.createElement('button');
       b.className = 'mode'; b.dataset.mode = 'versus';
-      b.innerHTML = '<span class="ic ic-vs"></span><b>オンライン対戦</b>';
+      b.innerHTML = '<span class="ic ic-vs"></span><b>オンライン対戦</b><em class="vsBeta">テスト版</em>';   // 12/1 持ち主「オンライン対戦は今入れているのがテスト版であることを示して」
       const after = modes.querySelector('[data-mode="career"]') || modes.querySelector('[data-mode="game"]');
       if (after) after.after(b); else modes.prepend(b);
       b.addEventListener('click', (e) => { e.stopPropagation(); this.open(); });
@@ -456,16 +463,20 @@ class Versus {
     this.el.innerHTML = html; this.el.classList.remove('hide'); this.el.scrollTop = 0;
   }
   hideScreen() { if (this.el) this.el.classList.add('hide'); }
+  // 12/1 大きく出すのはランキングと同じ数(rec.rk)。ランキングにまだ入っていない対戦は「確定待ち ○試合」、端末だけの数と違う時はそれも小さく
   recLine() {
-    const R = this.rec, s = R.w - R.l;
-    const uz = R.uz || 0, ug = R.ug || 0;
-    return `<div class="vsRec"><b>${R.w}</b>勝 <b>${R.l}</b>敗 <b>${R.d}</b>分<span class="vsWin ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}">勝ち越し${s > 0 ? '+' : ''}${s}</span>${R.ks >= 2 ? `<span class="vsKs">${R.ks}連勝中</span>` : ''}`
-      + `<span class="vsUz ${uz > 0 ? 'pos' : uz < 0 ? 'neg' : ''}">累計UZR ${uzTxt(uz)}${ug ? `<small>1試合${uzTxt(Math.round(uz / ug))}</small>` : ''}</span></div>`;
+    const R = this.rec, K = R.rk || { w: 0, l: 0, d: 0 }, s = K.w - K.l;
+    const uz = R.uz || 0, ug = R.ug || 0, pn = (R.pend || []).length;
+    const diff = R.w !== K.w || R.l !== K.l || R.d !== K.d;
+    return `<div class="vsRec"><b>${K.w}</b>勝 <b>${K.l}</b>敗 <b>${K.d}</b>分<span class="vsWin ${s > 0 ? 'pos' : s < 0 ? 'neg' : ''}">勝ち越し${s > 0 ? '+' : ''}${s}</span>${R.ks >= 2 ? `<span class="vsKs">${R.ks}連勝中</span>` : ''}`
+      + `<span class="vsUz ${uz > 0 ? 'pos' : uz < 0 ? 'neg' : ''}">累計UZR ${uzTxt(uz)}${ug ? `<small>1試合${uzTxt(Math.round(uz / ug))}</small>` : ''}</span>`
+      + (pn || diff ? `<small class="vsRecSub">ランキングの数${pn ? `・確定待ち ${pn}試合` : ''}${diff ? `・この端末の記録 ${R.w}勝${R.l}敗${R.d}分` : ''}</small>` : '') + `</div>`;
   }
   open() {
     if (!this.hooked) return;
     this.state = 'menu'; this.confirmReset = false;
     this.renderMenu();
+    this.rankRefresh(); this.rankSweep();   // 12/1 ランキングの数を読み直す・確定待ちを送り直す
   }
   renderMenu(msg) {
     if (!msg && this.dropNote) { msg = this.dropNote; this.dropNote = ''; }
@@ -475,7 +486,7 @@ class Versus {
     const tm = st.indoor ? (P.time === 'night' ? '試合の照明' : '昼') : (P.time === 'night' ? 'ナイター' : 'デーゲーム');
     const tmr = params.get('vspark') ? null : STADIUMS.find((s) => s.id === vsParkOf(this.net.now() + DAY_MS).id);   // 明日の球場(小さく)
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet">
-      <div class="cTop"><button class="cBack" data-a="back">戻る</button><h1 class="cLogo">オンライン対戦</h1></div>
+      <div class="cTop"><button class="cBack" data-a="back">戻る</button><h1 class="cLogo">オンライン対戦</h1></div><div class="vsBetaRow"><em class="vsBeta">テスト版</em><span>試しに公開中です。内容は変わることがあります</span></div>
       <div class="cPanel cDark vsPark"><img src="img/stadium_thumbs/${esc(P.id)}.jpg" alt=""><div><small>今日の球場</small><b>${esc(st.name)}</b><span>${tm}</span>${tmr ? `<em class="vsTmr">明日は${esc(tmr.name)}</em>` : ''}</div></div>
       ${this.nameHtml()}
       <div class="vsRule">同じ試合の場面を5つ。走者もいる本物の場面で、UZR の合計で勝負。能力・道具の差はなし</div>
@@ -603,7 +614,7 @@ class Versus {
   showSearch(line, sec) {
     const P = vsParkOf(this.net.now());
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet vsSearch">
-      <div class="cTop"><h1 class="cLogo">オンライン対戦</h1></div>
+      <div class="cTop"><h1 class="cLogo">オンライン対戦</h1></div><div class="vsBetaRow"><em class="vsBeta">テスト版</em><span>試しに公開中です。内容は変わることがあります</span></div>
       <div class="cPanel cDark vsFind"><div class="vsSpin"><i></i></div><b>${esc(line || '相手を探しています')}</b>${sec != null ? `<small>${sec}秒</small>` : ''}
       <span>希望: ${POS_S[this.rec.want || 'any']}</span></div>
       ${this._afterReload && !this.soundOn() ? '<div class="vsSndS">画面を一度押すと音が出ます</div>' : ''}
@@ -736,10 +747,43 @@ class Versus {
     A.startMode({ ...(ui.sel || {}), mode: 'game', pos: o.pos, count: BALLS, time: o.park.time, stadium: A.ui.app.stadium });   // 12/1 夜 ノック → 試合のモード
     if (this.starting) { this.starting = false; this.onBegin(this.d); }
     this.intro(o.bot ? 'VS ボット' : `VS ${o.opp.n}`, POS_L[o.pos] + (o.bot ? '・相手が見つからなかったので' : ''), this.m);
+    this.warmShaders(this.m);
     if (!o.bot) this.oppInfo(this.m);
     if (!o.bot) { this.pushMine(); this.pollT = setInterval(() => this.poll(), POLL_MS); }
     this.note('begin ' + o.mid + ' ' + o.pos);
     this.m.scenes.forEach((sc) => this.note(`scene ${sc.i} ${sc.k} ${sceneText(sc).replace(/ /g, '_')} ${sc.cat} ${sc.band}`));
+  }
+  // 12/1 15:00 持ち主「守備時画面がくがく」: 守備の途中で初めて出る物(隠してある選手の形の切り替え・道具など)のシェーダーを、その場で作って 1 こまが 0.1〜0.3 秒止まっていた
+  //   (始める時の絵の準備 main.js の modeWarm は、見えている物だけを作る)。対戦は 5 球しかないので毎回それに当たる。VS の札が出ている待ちの間(4.5〜9 秒)に、
+  //   隠れている物も含めて main.js の絵の準備(compileSliced)で先に作る。打球・判定・始まる時刻は変えない。?vsnowarm=1 で前の形
+  warmShaders(M) {
+    const A = this.app; if (!A || !A.warmObjs || params.has('vsnowarm')) return;
+    const go = (n) => {
+      if (this.m !== M || M.ended) return;
+      const ls = document.getElementById('loadScreen');
+      if ((A.warming || (ls && !ls.classList.contains('hide'))) && n < 40) { setTimeout(() => go(n + 1), 150); return; }   // 始める時の絵の準備が済んでから
+      try {
+        const objs = []; A.scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material) objs.push(o); });
+        const t0 = performance.now();
+        const n = this.warmFade(A);
+        Promise.resolve(A.warmObjs(objs)).then(() => this.note(`warm ${objs.length} fade${n} ${Math.round(performance.now() - t0)}ms`), () => {});
+      } catch (e) { this.note('warm ' + e.message); }
+    };
+    setTimeout(() => go(0), 300);
+  }
+  // カメラのすぐ近くの選手は透かす(athletes.js の _fadeNear が材質を transparent に替える)。その透明の描き方(両面の材質は裏・表の 2 つ)を、
+  //   守備の途中で初めて作っていたのが止まりの元の 1 つ(走者・打者・塁審のそばを通る遊撃・二塁などで毎回)。札の間に、選手の材質を 1 こまの中だけ透明にして作り、すぐ戻す
+  warmFade(A) {
+    const R = A.renderer, T = A.THREE, cam = A.camera, sc = A.scene; if (!R || !T || !cam || !sc) return 0;
+    const list = [], mats = new Set();
+    sc.traverse((o) => { if (o.isSkinnedMesh && o.material) { list.push(o); for (const m of [].concat(o.material)) if (m && !m.transparent) mats.add(m); } });
+    if (!mats.size) return 0;
+    const post = A.gfx && A.gfx.info && A.gfx.info().post, rt = post ? new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType }) : null, prev = R.getRenderTarget();
+    for (const m of mats) { m.transparent = true; m.needsUpdate = true; }
+    try { R.setRenderTarget(rt); R.compile({ traverse: (cb) => { for (const o of list) cb(o); }, traverseVisible: () => {} }, cam, sc); }
+    catch (e) { this.note('warmFade ' + e.message); }
+    finally { for (const m of mats) { m.transparent = false; m.needsUpdate = true; } R.setRenderTarget(prev); if (rt) rt.dispose(); }
+    return mats.size;
   }
   onBegin(d) {
     if (!d) return;
@@ -1034,10 +1078,11 @@ class Versus {
         const O = M.opp; O.joined = true; O.t = Date.now();
         const r = typeof j.r === 'string' ? j.r.replace(/[^FODEHTN]/g, '').slice(0, BALLS) : '';
         const u = typeof j.u === 'string' ? j.u.split(',').map((x) => Math.max(-300, Math.min(300, +x || 0))) : [];
+        const sig = r + '|' + u.join(',') + '|' + (+j.i || 0) + '|' + (j.z ? 1 : 0), chg = sig !== O._sig || OLDHUD; O._sig = sig;   // 12/1 がくつき: 変わった時だけ帯を書き直す
         for (let k = O.r.length; k < r.length; k++) this.oppShow(k, r[k]);
         O.r = r; O.u = u; O.i = +j.i || 0; if (typeof j.v === 'string' && j.v.length <= 6000) O.v = j.v;
         if (j.z && typeof j.z === 'object') { const was = O.z; O.z = j.z; if (!was && j.z.o === 'q' && !M.ended) { this.note('opp quit'); this.finish(true); } }
-        this.renderHud();
+        if (chg) this.renderHud();
       }
     } catch (e) { /* 次の回 */ } finally { this._polling = false; }
   }
@@ -1089,34 +1134,113 @@ class Versus {
     R.hist.unshift({ o, a: T.a, b: T.b, bot: M.bot, pos: M.pos, t: Date.now() }); R.hist = R.hist.slice(0, 30);
     LS.set(KEY, R);
     try { res.bp = o === 'x' ? null : earnVs(o, M.bot); } catch (e) { res.bp = null; }
+    let pe = null;
+    if (!M.bot && o !== 'x') { pe = { mid: M.mid, opp: M.opp.uid, o, a: T.a, b: T.b, c: myC, e: opC, t: Date.now(), ok: false, n: 0, liveT: Date.now() }; R.pend.push(pe); LS.set(KEY, R); }   // 12/1 先に確定待ちへ
     this.state = 'result'; this.lastRes = res;
     this.renderResult(res);
     this.resultFx(res);
     try { window.dispatchEvent(new CustomEvent('bp:versus', { detail: res })); } catch (e) { /* */ }
     if (!M.bot) {
       await this.pushMine(z);
-      // 2 人の端末の結果がそろったか(3 秒まで待つ)。そろった対戦・相手が抜けた対戦だけランキングに数える
-      let ok = false;
-      if (oppQuit) { res.agreed = false; res.void = true; if (this.lastRes === res && this.state === 'result') this.renderResult(res); setTimeout(() => this.net.req(`m/${M.mid}/${M.me}`, 'DELETE').catch(() => {}), 60000); return; }
+      // 2 人の端末の結果がそろったか(12/1 から 25 秒まで待つ。前は 4 秒)。そろった対戦・相手が抜けた対戦だけランキングに数える
+      let ok = false, Z = null;
+      if (oppQuit) { if (pe) { R.pend = R.pend.filter((x) => x !== pe); LS.set(KEY, R); } res.agreed = false; res.void = true; if (this.lastRes === res && this.state === 'result') this.renderResult(res); setTimeout(() => this.net.req(`m/${M.mid}/${M.me}`, 'DELETE').catch(() => {}), 60000); return; }
       else {
         const t0 = Date.now();
-        while (Date.now() - t0 < 4000) {
-          await this.poll(); const Z = M.opp.z;
-          if (Z && typeof Z === 'object') { ok = Z.c === opC && Z.e === myC && +Z.a === T.b && +Z.b === T.a && Z.o === ({ w: 'l', l: 'w', d: 'd' })[o]; break; }
-          await sleep(400);
+        while (Date.now() - t0 < VERIFY_MS) {
+          Z = M.opp.z && typeof M.opp.z === 'object' ? M.opp.z : null;   // 対戦中の読み(poll)で来ていればそれ
+          if (!Z) { try { const j = await this.net.req(`m/${M.mid}/${M.opp.uid}`, 'GET'); if (j && j.z && typeof j.z === 'object') Z = M.opp.z = j.z; } catch (e) { /* 次の回 */ } }   // 「もう一戦」で次の対戦に移っても読み続ける
+          if (Z) break;
+          await sleep(700);
         }
+        if (Z) ok = this.agree(Z, o, T.a, T.b, myC, opC);
       }
+      this.keepMine(M.mid, M.me);   // 自分の m は 30 分残す(相手が確かめる・ランキングのルールが見る)
       res.agreed = ok;
-      if (ok) res.rank = await this.sendRank(M, o, T.a);
+      const R2 = this.rec, un = () => { R2.pend = R2.pend.filter((x) => x !== pe && x.mid !== pe.mid); LS.set(KEY, R2); };
+      if (ok) { res.rank = await this.sendRank(M, o, T.a); if (res.rank === 'ok') un(); else { pe.ok = true; delete pe.liveT; LS.set(KEY, R2); res.pend = R2.pend.includes(pe); } }
+      else if (!Z) { delete pe.liveT; LS.set(KEY, R2); res.pend = true; this.note('pend ' + M.mid); }
+      else if (Z.o === 'q') { un(); this.voidLocal(pe); res.void = true; }
+      else { un(); R2.nc = (R2.nc || 0) + 1; LS.set(KEY, R2); }
       if (this.lastRes === res && this.state === 'result') this.renderResult(res);
-      setTimeout(() => this.net.req(`m/${M.mid}/${M.me}`, 'DELETE').catch(() => {}), 60000);
+      clearTimeout(this._swT); this._swT = setTimeout(() => this.rankSweep(), RANK_GAP_MS + 1000);
     }
+  }
+  // 相手の z が自分の結果と食い違っていないか(2 人の 5 球の記号・UZR・勝ち負けが逆の形で同じ)
+  agree(Z, o, a, b, myC, opC) { return !!Z && Z.c === opC && Z.e === myC && +Z.a === b && +Z.b === a && Z.o === ({ w: 'l', l: 'w', d: 'd' })[o]; }
+  // 後から相手が抜けた(z.o = 'q')と分かった対戦は無効試合: 端末の数から戻す(ルールでも切断された側は数えない)
+  voidLocal(p) {
+    const R = this.rec;
+    if (p.o === 'w' || p.o === 'l' || p.o === 'd') { R[p.o] = Math.max(0, (R[p.o] || 0) - 1); R.uz = (R.uz || 0) - (p.a || 0); R.ug = Math.max(0, (R.ug || 0) - 1); }
+    R.x = (R.x || 0) + 1;
+    const h = R.hist.find((x) => x && !x.bot && Math.abs((x.t || 0) - p.t) < 120000 && x.o === p.o); if (h) h.o = 'x';
+    LS.set(KEY, R); this.note('void ' + p.mid);
+  }
+  // 自分の m/{mid}/{自分} を消す予定(30 分後)。消すのは rankSweep の中で(窓を閉じても次に開いた時に消える)
+  keepMine(mid, me) {
+    const R = this.rec; if (!mid || !me) return;
+    if (!R.del.some((x) => x.p === `m/${mid}/${me}`)) R.del.push({ p: `m/${mid}/${me}`, t: Date.now() });
+    R.del = R.del.slice(-40); LS.set(KEY, R);
+    setTimeout(() => this.rankSweep(), KEEP_MS + 2000);
+  }
+  // ランキングの数(r/{自分})を読み直して、端末に覚えている数をそろえる(読むだけ。同じリセットの回 ep の時だけ)
+  async rankRefresh() {
+    try {
+      const uid = this.net.uid() || (await this.net.auth()).uid; if (!uid) return;
+      const j = await this.net.req(`r/${uid}`, 'GET');
+      const R = this.rec;
+      if (j && typeof j === 'object' && (+j.ep || 0) === (R.ep || 0)) {
+        const rk = { w: +j.w || 0, l: +j.l || 0, d: +j.d || 0 };
+        if (rk.w !== R.rk.w || rk.l !== R.rk.l || rk.d !== R.rk.d) { R.rk = rk; LS.set(KEY, R); this.recPaint(); }
+      }
+    } catch (e) { /* 読めなければ前の数 */ }
+  }
+  async rankHas(mid) { try { const uid = this.net.uid() || (await this.net.auth()).uid; const j = await this.net.req(`r/${uid}`, 'GET'); return !!(j && j.lm === mid); } catch (e) { return false; } }
+  recPaint() { if ((this.state === 'menu' || this.state === 'result') && this.el && !this.el.classList.contains('hide')) { const x = this.el.querySelector('.vsRec'); if (x) x.outerHTML = this.recLine(); } }
+  // 確定待ちの対戦を 1 件ずつランキングへ(ルールが 20 秒に 1 回)。相手の z がそろえば足す・食い違えば数えない・相手が抜けていれば無効試合・30 分たっても来なければあきらめる。
+  //   30 分を過ぎた自分の m もここで消す(確定待ちが残っている対戦の分は残す)
+  async rankSweep() {
+    if (this._sweeping || !this.hooked) return; this._sweeping = true;
+    let wrote = false;
+    try {
+      const R = this.rec, now = Date.now();
+      for (const p of R.pend.slice()) {
+        if (this.inMatch()) break;   // 対戦の最中は通信を増やさない
+        if (p.liveT && now - p.liveT < VERIFY_MS + 60000) continue;   // 終わった直後の確かめ(finish)の最中
+        const drop = (why) => { R.pend = R.pend.filter((x) => x !== p && x.mid !== p.mid); if (why === 'nc') R.nc = (R.nc || 0) + 1; LS.set(KEY, R); this.note(`pend ${why} ${p.mid}`); };
+        if (!p.ok) {
+          let j = null; try { j = await this.net.req(`m/${p.mid}/${p.opp}`, 'GET'); } catch (e) { continue; }
+          const Z = j && j.z && typeof j.z === 'object' ? j.z : null;
+          if (!Z) { if (now - p.t > KEEP_MS) drop('nc'); continue; }
+          if (Z.o === 'q') { drop('void'); this.voidLocal(p); continue; }
+          if (!this.agree(Z, p.o, p.a, p.b, p.c, p.e)) { drop('nc'); continue; }
+          p.ok = true; LS.set(KEY, R);
+        }
+        if ((R.done || []).includes(p.mid)) { drop('ok'); continue; }   // もう数えた対戦
+        if (wrote) continue;   // 1 回に書くのは 1 件(次は 21 秒後)
+        if (await this.rankHas(p.mid)) { drop('ok'); this.rankRefresh(); continue; }   // 書けた後、端末に覚える前に窓が閉じていた
+        const r = await this.sendRank({ mid: p.mid, opp: { uid: p.opp } }, p.o, p.a); wrote = true;
+        if (r === 'ok') drop('ok');
+        else if (await this.rankHas(p.mid)) { drop('ok'); this.rankRefresh(); }   // 同じ対戦はもう入っていた(前の書き込みの答えだけが届かなかった)
+        else { p.n = (p.n || 0) + 1; LS.set(KEY, R); if (p.n >= 6 || now - p.t > KEEP_MS) drop('nc'); }
+      }
+      // 30 分を過ぎた自分の m を消す(確定待ちの対戦の分は残す)
+      const keep = new Set(R.pend.map((x) => x.mid));
+      for (const x of R.del.slice()) {
+        if (now - x.t < KEEP_MS || keep.has(String(x.p).split('/')[1])) continue;
+        try { await this.net.req(x.p, 'DELETE'); } catch (e) { if (now - x.t < 3 * 86400000) continue; }
+        R.del = R.del.filter((y) => y !== x); LS.set(KEY, R);
+      }
+      this.recPaint();
+    } catch (e) { this.note('sweep ' + e.message); } finally { this._sweeping = false; }
+    if (this.rec.pend.length) { clearTimeout(this._swT); this._swT = setTimeout(() => this.rankSweep(), wrote ? RANK_GAP_MS + 1000 : 30000); }
   }
   // ランキングの行に 1 つ足す(k = 'w' | 'l' | 'd')。サーバーの今の行を読んでから足す(前の書き込みが失敗していても数がずれ続けない)。k が無ければ 0 に戻す(リセット)
   //   12/1 累計 UZR(uz = 合計×100、g = その試合数)と着せ替え(f・c・h)も送る。ルール(docs/rtdb_rules_vs_1130b.json)が出る前は外して送り直す
   //   a: この対戦の自分の UZR(×100)。ルールではプラスは m/{mid}/{自分}/z/a と同じで、相手の終わり(z)がある時だけ
   async sendRank(M, k, a = 0) {
     const R = this.rec;
+    if (k) { const w = (R.rkT || 0) + RANK_GAP_MS - Date.now(); if (w > 0 && w <= RANK_GAP_MS) await sleep(w); }   // 12/1 ルールが 20 秒に 1 回なので、前に書いてから 21 秒あける
     try {
       const uid = this.net.uid() || (await this.net.auth()).uid;
       let cur = { w: 0, l: 0, d: 0, ep: R.ep || 0, uz: 0, g: 0, k: 0 };
@@ -1126,7 +1250,9 @@ class Versus {
       if (M && k) { body.lm = M.mid; body.lo = M.opp.uid; }
       if (this.extR !== false) Object.assign(body, { uz: cur.uz, g: cur.g }, myCos());
       await this.putK(`r/${uid}`, body, cur.k);
-      R.rk = { w: cur.w, l: cur.l, d: cur.d }; LS.set(KEY, R);
+      R.rk = { w: cur.w, l: cur.l, d: cur.d }; R.rkT = Date.now();
+      if (M && M.mid && k) { R.pend = (R.pend || []).filter((x) => x.mid !== M.mid); R.done = [M.mid, ...(R.done || []).filter((x) => x !== M.mid)].slice(0, 40); }   // 12/1 数えた対戦は同じ保存の中で確定待ちから外す(負けはルールに同じ対戦の確かめが無いので 2 度数えない)
+      LS.set(KEY, R);
       return 'ok';
     } catch (e) { this.note('rank ' + (e.code || e.message)); return e.code || 'err'; }
   }
@@ -1139,7 +1265,7 @@ class Versus {
   }
   resetRec() {
     const R = this.rec;
-    R.w = R.l = R.d = 0; R.bw = R.bl = R.bd = 0; R.uz = R.ug = 0; R.ks = R.kb = 0; R.rk = { w: 0, l: 0, d: 0 }; R.ep = (R.ep || 0) + 1; R.hist = [];
+    R.w = R.l = R.d = 0; R.bw = R.bl = R.bd = 0; R.uz = R.ug = 0; R.ks = R.kb = 0; R.rk = { w: 0, l: 0, d: 0 }; R.ep = (R.ep || 0) + 1; R.hist = []; R.pend = []; R.nc = 0;
     LS.set(KEY, R);
     this.sendRank(null, null);
   }
@@ -1153,7 +1279,7 @@ class Versus {
       M.z = { o: 'q', a: qa, b: T.b, c: M.my.map((x) => x || 'N').join(''), e: M.opp.r };
       const R = this.rec; if (M.bot) R.bl++; else { R.l++; R.ks = 0; R.uz = (R.uz || 0) + qa; R.ug = (R.ug || 0) + 1; }
       LS.set(KEY, R);
-      if (!M.bot) { this.pushMine(M.z).then(() => this.sendRank(M, 'l', qa)); }
+      if (!M.bot) { const pe = { mid: M.mid, opp: M.opp.uid, o: 'l', a: qa, b: T.b, c: '', e: '', t: Date.now(), ok: true, n: 0 }; this.pushMine(M.z).then(() => this.sendRank(M, 'l', qa)).then((r) => { if (r !== 'ok') { this.rec.pend.push(pe); LS.set(KEY, this.rec); } }); }   // 12/1 書けなかった負けも確定待ちへ
       LS.set(LIVE_KEY, null);
       this.note('quit');
     }
@@ -1269,10 +1395,16 @@ class Versus {
         + `<span class="ch">${chips.join('')}</span><span class="fl" id="${me ? 'vsLastMe' : 'vsLastOp'}"></span></div>`;
     };
     const waitOpp = M.i >= BALLS || (!M.cur && M.i > 0 && !M.bot && M.opp.r.length < M.i);
-    h.innerHTML = side(M.my, (k) => M.myU[k] || 0, 'あなた', true)
+    // 12/1 15:00 持ち主「オンライン対戦だけど 守備時画面がくがくになる」: 相手の様子を 0.5 秒ごとに読むたびに帯を作り直していた(中身が同じでも innerHTML・高さの読み直し)。
+    //   中身・下の一言が前と同じなら何もしない(見た目は同じ)。?vsoldhud=1 で前の形
+    const html = side(M.my, (k) => M.myU[k] || 0, 'あなた', true)
       + `<div class="vc"><b>${Math.min(BALLS, (M.cur ? M.cur.i : M.i) + 1)}</b><small>/${BALLS}球</small></div>`
       + side(M.opp.r, (k) => this.oppU(k), M.opp.n, false)
       + (this.soundOk() ? '' : '<div class="vsSnd">音が出ない時は画面を押してください</div>');
+    const key = html + '|' + (waitOpp ? 1 : 0) + '|' + (this._last ? this._last.t : 0);
+    if (key === this._hudKey && !OLDHUD && !h.classList.contains('hide') && h.isConnected) return;
+    this._hudKey = key;
+    h.innerHTML = html;
     h.classList.remove('hide');
     if (waitOpp) { const l = $('vsLastOp'); if (l) { l.textContent = '相手を待っています'; l.className = 'fl show wait'; } }
     if (this._last) { const l = $(this._last.who === 'op' ? 'vsLastOp' : 'vsLastMe'); if (l) { l.innerHTML = this._last.html; l.className = 'fl show'; } }
@@ -1289,11 +1421,11 @@ class Versus {
     this._last = { html, who: who || 'me', t: Date.now() };
     for (const id of ['vsLastMe', 'vsLastOp']) { const x = $(id); if (x && !x.classList.contains('wait')) x.className = 'fl'; }
     const l = $(who === 'op' ? 'vsLastOp' : 'vsLastMe'); if (l) { l.innerHTML = html; l.className = 'fl show'; }
-    clearTimeout(this._lastT); this._lastT = setTimeout(() => { this._last = null; for (const id of ['vsLastMe', 'vsLastOp']) { const x = $(id); if (x && !x.classList.contains('wait')) x.className = 'fl'; } }, 2600);
+    clearTimeout(this._lastT); this._lastT = setTimeout(() => { this._last = null; this._hudKey = null; for (const id of ['vsLastMe', 'vsLastOp']) { const x = $(id); if (x && !x.classList.contains('wait')) x.className = 'fl'; } }, 2600);
   }
   myShow(k, c, u) { const C = CODE[c]; this.lastLine(`<b class="${C.c}">${codeT(c, this.m && this.m.pos)}</b> ${uTxt(u)}`, 'me'); }
   oppShow(k, c) { const M = this.m, C = CODE[c]; if (!C || !M) return; this.lastLine(`<b class="${C.c}">${codeT(c, M.pos)}</b>`, 'op'); }
-  hudHide() { if (this.hud) this.hud.classList.add('hide'); this._last = null; try { document.body.classList.remove('vsBand'); } catch (e) { /* */ } window.__vsQuiet = false; }
+  hudHide() { if (this.hud) this.hud.classList.add('hide'); this._last = null; this._hudKey = null; try { document.body.classList.remove('vsBand'); } catch (e) { /* */ } window.__vsQuiet = false; }
 
   // ------------------------------------------------ 結果の画面
   // 12/1 夜 持ち主「勝ちに出来たときは派手に祝う感じでお願いします」: 勝ちは 2.6 秒の演出(光の筋・花火・紙吹雪・大きな WIN・画面の揺れ・勝ち越し +1・観客の大歓声)。
@@ -1327,7 +1459,7 @@ class Versus {
       rows.push(`<tr><th>${k + 1}${sl ? `<small>${esc(sl)}</small>` : ''}</th><td class="${A.c}">${codeT(a || 'N', r.pos)}<small>${uTxt((M && M.myU[k]) || 0)}</small></td><td class="${B.c}">${codeT(b || 'N', r.pos)}<small>${uTxt(M ? this.oppU(k) : 0)}</small></td><td class="rp">${M && M.rp && M.rp[k] ? `<button type="button" data-rp="${k}">プレーを見る</button>` : ''}</td></tr>`);
     }
     const bp = r.bp ? `<div class="vsBp">+${r.bp.bp} BP${r.bp.bot ? '<small>ボット戦は半分</small>' : r.bp.soft ? '<small>今日20戦を超えた分は半分</small>' : ''}${r.bp.mul > 1 ? `<small>イベント×${r.bp.mul}</small>` : ''}</div>` : '';
-    const rk = r.o === 'x' ? '相手の通信が切れたので無効試合です(勝ち負け・BP なし)' : r.bot ? 'ボット戦はランキングに数えません' : r.agreed == null ? '結果を相手と確かめています…' : r.agreed ? (r.rank === 'ok' ? 'ランキングに入れました' : 'ランキングは準備中です(戦績には入りました)') : '相手と結果がそろわなかったので、ランキングには数えません';
+    const rk = r.o === 'x' ? '相手の通信が切れたので無効試合です(勝ち負け・BP なし)' : r.bot ? 'ボット戦はランキングに数えません' : r.pend ? '相手の結果を待っています。そろったらランキングに入ります(確定待ち)' : r.agreed == null ? '結果を相手と確かめています…' : r.agreed ? (r.rank === 'ok' ? 'ランキングに入れました' : 'ランキングは準備中です(戦績には入りました)') : '相手と結果がそろわなかったので、ランキングには数えません';
     this.show(`${this.bg(P.id)}<div class="carSheet vsSheet vsRes">
       <div class="vsBig ${r.o}${r._fxShown ? '' : ' fx'}">${big}</div>
       <div class="vsScore"><span>${uTxt(r.T.a)}</span><i>UZR</i><span>${uTxt(r.T.b)}</span></div>

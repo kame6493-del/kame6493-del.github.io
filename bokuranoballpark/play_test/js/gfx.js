@@ -15,16 +15,25 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // pr: 画面の細かさ(端末の倍率 d から)/ shadow: 影の地図の大きさ(0 = 影なし)と範囲(半分の幅 m)/ ao: SSAO / bloom / detail: 地面の細かさの絵
 export const QUALS = {
   ultra: { label: '最高', pr: (d, touch) => (touch ? Math.min(d, 3) : Math.min(Math.max(d, 2), 3)), shadow: 4096, S: 105, ao: { half: false, n: 16, k: 1.0, r: 0.75 }, bloom: true, detail: '2k', aniso: 16, post: true, msaa: 4, crowd: 'ultra', lod: 150, clouds: 6 },
-  high: { label: '高画質', pr: (d, touch) => (touch ? Math.min(d, 2) : Math.min(Math.max(d, 1.5), 2)), shadow: 4096, S: 140, ao: { half: true, n: 10, k: 0.8, r: 0.6 }, bloom: true, detail: '1k', aniso: 16, post: true, msaa: 4, crowd: 'std', lod: 120, clouds: 5 },
-  std: { label: '普通', pr: (d, touch) => (touch ? Math.min(d, 1.5) : Math.min(d, 2)), shadow: 4096, S: 170, ao: null, bloom: false, detail: '1k', aniso: 8, post: false, msaa: 0, crowd: 'std', lod: 110, clouds: 4 },
+  high: { label: '高画質(重め)', pr: (d, touch) => (touch ? Math.min(d, 2) : Math.min(Math.max(d, 1.5), 2)), shadow: 4096, S: 140, ao: { half: true, n: 10, k: 0.8, r: 0.6 }, bloom: true, detail: '1k', aniso: 16, post: true, msaa: 4, crowd: 'std', lod: 120, clouds: 5 },
+  std: { label: '標準', pr: (d, touch) => (touch ? Math.min(d, 1.5) : Math.min(d, 2)), shadow: 4096, S: 170, ao: null, bloom: false, detail: '1k', aniso: 8, post: false, msaa: 0, crowd: 'std', lod: 110, clouds: 4 },
   lite: { label: '軽量', pr: (d) => Math.min(d, 1.25), shadow: 0, S: 170, ao: null, bloom: false, detail: '1k', aniso: 4, post: false, msaa: 0, crowd: 'lite', lod: 60, clouds: 3 },
 };
-export const QUAL_ORDER = ['ultra', 'high', 'std'];   // 12/1 持ち主「デフォルトで普通にして 軽量版は違う感じで選べるように」: 段は 最高・高画質・普通。「軽量」(lite)は段から外し、設定の「軽量版」の入・切で使う(main.js の setLiteMode)
+export const QUAL_ORDER = ['lite', 'std', 'high'];   // 12/1 16:30 持ち主「オプションで高画質も入れてください ただし重めと付けてください デフォルトは標準でいいです」: 軽量・標準・高画質(重め) の 3 つ(標準が真ん中・初めは標準)。下の行は 15 時の 2 つの形
+// export const QUAL_ORDER_2 = ['std', 'lite'];   // 12/1 夕 持ち主「自動化じゃなくて 標準 軽量の2つにしてください デフォルトは標準」(作業 opt1201): PC もスマホも 標準・軽量 の 2 つだけ。最高・高画質・自動は札に出さない(?q= の試験では使える)
+//   (前の行: 12/1 昼 段は 最高・高画質・普通 と「軽量版」の入・切)
+// export const QUAL_ORDER_OLD = ['ultra', 'high', 'std'];   // 12/1 持ち主「デフォルトで普通にして 軽量版は違う感じで選べるように」: 段は 最高・高画質・普通。「軽量」(lite)は段から外し、設定の「軽量版」の入・切で使う(main.js の setLiteMode)
 
 // ---------------------------------------------------------------- スマホ(11/19 午後 持ち主「スマホで最高画質だとめっちゃ重かった。要らない」。docs/スマホ対応の引き継ぎ.md)
 // スマホ(タッチ)の札は 自動・標準・軽量 だけ(最高・高画質の後処理と 4096 の影はスマホでは重い)。初めは「自動」。
 // 自動: 模型は軽量と同じ lite の glb。遊んでいる間の fps を 2 秒ずつ測り、落ちたら段を下げ、余裕が続けば 1 段上げる(下の AUTO_LV)。
-export const TOUCH_ORDER = ['std', 'auto'];   // 12/1 スマホの段は 普通・自動。初めは「普通」。軽量版は別の入・切(入れると「自動」を段 2 = 前の「軽量」の細かさまでに抑える。setLiteCap)
+export const TOUCH_ORDER = ['lite', 'std', 'high'];   // 12/1 16:30 スマホも 3 つ。高画質はスマホでは下の TOUCH_HIGH(標準より一段上。後処理は入れない)
+// export const TOUCH_ORDER_2 = ['std', 'lite'];   // 12/1 夕 スマホも 標準・軽量。軽量は前の「軽量版」と同じ形(自動の段 2 = 細かさ 1.25・影なし・観客を軽く)で止めたまま(重さで上げ下げしない。下の TOUCH_LITE_LV)
+export const TOUCH_LITE_LV = 2;
+// 12/1 16:30 スマホの「高画質(重め)」: 標準(細かさ 1.5・影 2048・骨入り 110m)より一段上。細かさ 2.0(端末の倍率まで)・影の地図 4096・骨入り 150m・近くの観客を細かく・雲を細かく。
+//   SSAO・ブルーム・MSAA(PC の高画質の後処理)はスマホでは重すぎるので入れない。記憶の天井(memguard)は使わない
+export const TOUCH_HIGH = { pr: (d) => Math.min(d, 2), shadow: 4096, shMax: 4096, S: 150, lod: 150, aniso: 16, crowd: 'std', clouds: 5 };
+// (前の行: 12/1 昼) export const TOUCH_ORDER = ['std', 'auto'];   // 12/1 スマホの段は 普通・自動。初めは「普通」。軽量版は別の入・切(入れると「自動」を段 2 = 前の「軽量」の細かさまでに抑える。setLiteCap)
 QUALS.auto = { label: '自動', pr: (d) => Math.min(d, 1.25), shadow: 0, S: 70, ao: null, bloom: false, detail: '1k', aniso: 4, post: false, msaa: 0, crowd: 'lite', lod: 45, clouds: 3, auto: true };
 // 自動の段。pr: 画面の細かさの上限 / crowd: 近くの観客の人の形(lite 7m・std 15m)/ lod: 選手を骨入りの体で描く距離 / walk: 歩く人の形の数 /
 // cull: 小さい物(半径 2.5m まで)を描く距離(0 = 全部)/ indoor: 屋内の物(コンコース・売店・裏の部屋)を描く距離 [席・グラウンドにいる時(壁の向こう), コンコースにいる時] / detail: 芝・土の細かさの絵 / shadow: 太陽の影(上の段だけ。入れ切りは止まっている間に)
@@ -395,7 +404,7 @@ export function createGfx({ renderer, scene, camera, sun, hemi, dome, touch, sho
   function shadowOn(t) { return Q.shadow > 0 && (t.shadow || dome || timeKey === 'night'); }
   // 11/26 記憶(iOS で「重くて落ちる」): スマホの影の地図は 2048 まで(標準の 4096 は色と深さで 128MB → 32MB)。?fullshadow=1 で前の形
   const SH_MAX = touch && !/[?&]fullshadow=/.test(location.search) ? 2048 : 1e9;
-  const shSize = () => Math.min(Q.shadow, SH_MAX);
+  const shSize = () => Math.min(Q.shadow, Q.shMax || SH_MAX);   // 12/1 16:30 スマホの高画質は 4096 まで
   let curT = null, shadowMute = false;
   function applyShadow(t) {
     curT = t;
@@ -534,7 +543,7 @@ export function createGfx({ renderer, scene, camera, sun, hemi, dome, touch, sho
     if (!force && now - cullT < 250) return;
     cullT = now;
     // 自動は段ごと。スマホで選んだ「軽量」は自動の段 1 と同じ距離
-    const L = qk === 'auto' ? Q : touch && qk === 'lite' ? AUTO_LV[1] : touch && qk === 'std' && park && PARK_ON ? AUTO_LV[3] : null;   // 12/1 過ごす・歩くの間のスマホの「普通」は自動の段 3 と同じ距離(下の park)
+    const L = Q.auto ? Q /* 12/1 夕 スマホの軽量も(段 2 の距離) */ : touch && qk === 'lite' ? AUTO_LV[1] : touch && qk === 'std' && park && PARK_ON ? AUTO_LV[3] : null;   // 12/1 過ごす・歩くの間のスマホの「普通」は自動の段 3 と同じ距離(下の park)
     const D = L ? (L.cull || 0) : 0, DI = L && L.indoor ? L.indoor[openView && openView() ? 0 : 1] : 0;   // openView: 席・グラウンドにいる(main.js)
     if (!D && !DI) { if (cullOn) { for (const c of culls) c.far = false; cullOn = false; } return; }
     cullOn = true;
@@ -545,6 +554,8 @@ export function createGfx({ renderer, scene, camera, sun, hemi, dome, touch, sho
 
   function setQuality(q) {
     qk = QUALS[q] ? q : 'std'; Q = QUALS[qk];
+    if (qk === 'lite' && touch) Q = Object.assign(autoQ(TOUCH_LITE_LV), { label: QUALS.lite.label, fixed: true });
+    if (qk === 'high' && touch) Q = Object.assign({}, QUALS.std, TOUCH_HIGH, { label: QUALS.high.label, touchHigh: true });   // 12/1 16:30   // 12/1 夕 スマホの「軽量」= 前の軽量版(自動の段 2 の中身)。autoTick は qk が auto の時だけ動くので、ここでは段は動かない
     if (qk === 'auto') {
       let s0 = AUTO_START; if (autoStore) try { const v = autoStore.get(); if (Number.isFinite(v)) s0 = Math.max(OLDAUTO ? 0 : 2, Math.min(3, v)); } catch (e) { /* 使えない環境 */ }
       const cap = Math.min(memCeil, liteCap); s0 = Math.min(s0, cap); autoLv = s0; autoCeil = cap; Q = autoQ(autoLv); aw.settle = 1;   // 12/1 軽量版の天井も見る

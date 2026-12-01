@@ -316,6 +316,17 @@ body.vsBand #board .sb-diff{display:none}
 .uiR .vsFxWin,.uiR .vsBig.w{text-shadow:none;filter:drop-shadow(0 4px 0 var(--fx-under)) drop-shadow(var(--fx-drop))}
 /* 結果の見出しの「勝ち!」は、傾き+影の filter と字の中の塗り(background-clip:text)を一緒にすると Chrome で四角く塗られたので、金の一色で塗る */
 .uiR .vsBig.w{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--u-gold,#ffd34a);padding:0}
+/* 12/1 15:30 持ち主「オンライン対戦は今入れているのがテスト版であることを示して」: タイトルのボタンの右上と、対戦の画面の見出しの下に「テスト版」の小さな札。
+   新しい UI(ui_renew.css)の字体・紺と金に合わせる。札は押せない(ボタンを押した扱いはそのまま) */
+.vsBeta{display:inline-block;font:400 11px/1 var(--u-body,var(--v5-head,sans-serif));font-style:normal;letter-spacing:.06em;color:#2a1a00;
+  padding:3px 7px 3px;border-radius:999px;background:linear-gradient(180deg,#fff1a0,var(--u-gold,#ffd34a) 55%,var(--u-gold2,#f0b323));
+  box-shadow:0 0 0 1.5px var(--u-navy0,#050c26),0 2px 0 rgba(0,0,0,.35);-webkit-text-stroke:0;text-shadow:none;white-space:nowrap;pointer-events:none}
+#title #modes .mode[data-mode="versus"] .vsBeta{position:absolute;top:-7px;right:calc(var(--bh,56px) * -.2);z-index:2;transform:rotate(4deg)}
+.vsBetaRow{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:4px auto 2px;padding:0 10px;text-align:center}
+.vsBetaRow span{font:400 11.5px/1.35 var(--u-body,sans-serif);color:#cfe0ff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.vsBetaRow .vsBeta{font-size:12px}
+/* 12/1 戦績の行: 大きい数はランキングと同じ。確定待ち・この端末の記録は下に小さく(持ち主「14勝0敗1分なのにランキングでは 9-0-1」) */
+.vsRec .vsRecSub{display:block;flex:1 0 100%;width:100%;margin-top:3px;font:400 11px/1.35 var(--u-body,sans-serif);color:#cfe0ff;opacity:.9;text-align:center}
 /* 12/1 持ち主「勝ち越しランキングですが、名前全部ちゃんと映るようにして スマホでも見れるように」: 名前を「…」で切らない。名前の列を広く取り、狭い画面は数字の列を詰めて、収まらない時は名前の中で折り返す(8 字まで) */
 .vsRankT{table-layout:auto}
 .vsRankT td.pl{width:auto;min-width:5.2em;text-align:left;white-space:normal}

@@ -34,11 +34,12 @@
 <link rel="stylesheet" href="./standcatch.css?v=1129t"><!-- 11/25 スタンドで捕る -->
 <link rel="stylesheet" href="./career.css?v=1201uz"><!-- 11/25 守備のキャリア -->
 <link rel="stylesheet" href="./gear.css?v=1201bal"><!-- 11/28 夜 道具ガチャ(js/gear.js) -->
-<link rel="stylesheet" href="./versus.css?v=1201rkn2"><!-- 11/30 夜 オンライン対戦(js/versus.js) -->
+<link rel="stylesheet" href="./versus.css?v=1201vsrank"><!-- 11/30 夜 オンライン対戦(js/versus.js) -->
 <link rel="stylesheet" href="./gacha3d.css?v=1201g3"><!-- 12/1 ガチャの 3D の演出・半額・ステップアップ・図鑑(js/gacha3d.js・js/gachaplus.js・js/gachasfx.js) -->
 <link rel="stylesheet" href="./locker.css?v=1201bal"><!-- 11/26 着せ替え(ロッカー・コレクション・選手カードの枠) -->
 <link rel="stylesheet" href="./ui_renew.css?v=1201fx3vstp"><!-- 12/1 UI 一新(持ち主「ホーム・ガチャ・モード・文字・全部」)。設計は site の外の ui_renew_1201\plan.md -->
 <link rel="stylesheet" href="./tutorial.css?v=1201tut2"><!-- 12/1 はじめての人むけのチュートリアル(js/tutorial.js) -->
+<link rel="stylesheet" href="./options.css?v=1201opt5"><!-- 12/1 夕 オプションの画面・一時停止を短く・タイトルの大ボタン 5 つ(js/options.js。作業 opt1201) -->
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -186,7 +187,7 @@
   "three-mesh-bvh": "./vendor/three-mesh-bvh/build/index.module.js",
   "./js/adfix.js": "./js/adfix.js?v=5221b800",
   "./js/athletes.js": "./js/athletes.js?v=4aefbd62",
-  "./js/audio.js": "./js/audio.js?v=e6e1a0c3",
+  "./js/audio.js": "./js/audio.js?v=92896b36",
   "./js/ball.js": "./js/ball.js?v=05d2685c",
   "./js/ballsim.js": "./js/ballsim.js?v=2ef2dbf9",
   "./js/batter.js": "./js/batter.js?v=bcb40cb6",
@@ -204,15 +205,15 @@
   "./js/food_icons.js": "./js/food_icons.js?v=9ab923a3",
   "./js/fpmitt.js": "./js/fpmitt.js?v=528aa2d8",
   "./js/freeplay.js": "./js/freeplay.js?v=4d5ba7dc",
-  "./js/gfx.js": "./js/gfx.js?v=7e484dad",
-  "./js/gimmicks.js": "./js/gimmicks.js?v=138585c8",
+  "./js/gfx.js": "./js/gfx.js?v=519971b4",
+  "./js/gimmicks.js": "./js/gimmicks.js?v=21d164c8",
   "./js/guide.js": "./js/guide.js?v=8723ca24",
   "./js/hidskip.js": "./js/hidskip.js?v=ec3c5957",
   "./js/hudprefs.js": "./js/hudprefs.js?v=60e58298",
   "./js/kanban.js": "./js/kanban.js?v=7b84e027",
   "./js/kanban_atlas.js": "./js/kanban_atlas.js?v=ba38264a",
   "./js/litesplit.js": "./js/litesplit.js?v=44b77daa",
-  "./js/memguard.js": "./js/memguard.js?v=17b8b1a7",
+  "./js/memguard.js": "./js/memguard.js?v=1413bc9c",
   "./js/menufix.js": "./js/menufix.js?v=aa4e3e37",
   "./js/menus_real.js": "./js/menus_real.js?v=0bced62f",
   "./js/mocap.js": "./js/mocap.js?v=c75e608b",
@@ -244,7 +245,7 @@
 } }
 </script>
 <script src="./shop/config.js"></script><script src="./shop/gate.js"></script>
-<script type="module" src="./main.js?v=202612011830park"></script>
+<script type="module" src="./main.js?v=202612011900vsperf_opt3_snd"></script>
 <script type="module" src="./shop/web.js?v=1128t"></script>
 <script type="module" src="./js/hype.js?v=1201vq"></script>
 <script type="module" src="./js/standcatch.js?v=1130n"></script><!-- 11/25 スタンドで捕る・ボールが飛んでくる券(js/standcatch.js) -->
@@ -258,9 +259,10 @@
 <script type="module" src="./js/interfere.js?v=1130p"></script><!-- 11/29 夜 ぶつかり(人・打球・野手)・乱入して捕ったらアウト・ホームランボールの記念(js/interfere.js) -->
 <script type="module" src="./js/mischief.js?v=1130j"></script><!-- 11/29 夜 やんちゃ(叩く・殴る・投げて当てる・奪う)と自由度(拾う・捨てる・よじ登る・ジャンプ)。アプリ版(noPunch)は暴力と奪うを出さない(js/mischief.js) -->
 <script type="module" src="./js/gamesync.js?v=1130r"></script><script type="module" src="./js/whereis.js?v=1130i"></script><!-- 11/29 夜 誰がどこにいるか(地図の点・一覧・端の矢印) --><!-- 11/29 夜 同じ部屋で観戦の試合を同じにする(親が 1 球ごとに状態と乱数の種を書く。js/gamesync.js) -->
-<script type="module" src="./js/versus.js?v=1201vi4"></script><!-- 11/30 夜 オンライン対戦「同じ打球で対決」(5 球の UZR で勝負・日替わりの球場・勝ち越しランキング。js/versus.js) -->
+<script type="module" src="./js/versus.js?v=1201vsrank"></script><!-- 11/30 夜 オンライン対戦「同じ打球で対決」(5 球の UZR で勝負・日替わりの球場・勝ち越しランキング。js/versus.js) -->
 <script type="module" src="./js/sns.js?v=1201wrap"></script><!-- 12/1 公式 SNS の入口(タイトルの左上・設定のクレジットの上) -->
 <script type="module" src="./js/titlebgm.js?v=1201u1"></script><!-- 12/1 タイトルの BGM(Suno で作った歌なしの曲。タイトルとモード・球場を選ぶ画面の間だけ。js/titlebgm.js) -->
 <script type="module" src="./js/tutorial.js?v=1201tut2"></script><!-- 12/1 持ち主「初心者でも分かるようにチュートリアル入れてください チュートリアルはスキップしますか?みたいなのも入れて下さい」(初めの「やりますか?」・一時停止の「もう一度見る」・タイトルの「あそびかた」。js/tutorial.js・tutorial.css・img/tut) -->
+<script type="module" src="./js/options.js?v=1201opt3"></script><!-- 12/1 夕 持ち主「オプション設定を追加してください」: 今ある設定を 1 か所に(タイトルの下の帯・一時停止から。js/options.js・options.css) -->
 </body>
 </html>
