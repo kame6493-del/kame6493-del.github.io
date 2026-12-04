@@ -106,8 +106,8 @@ export function vsParkOf(t) {
 }
 // 12/1 持ち主: iOS アプリの中だけ「テスト版」を「NEW」にする(App Store 2.2 への用心)。ブラウザ版・Android は「テスト版」のまま
 const IS_IOS_APP = (() => { try { const C = window.Capacitor; return !!(C && C.getPlatform && C.getPlatform() === 'ios'); } catch (e) { return false; } })();
-const BETA_TAG = IS_IOS_APP ? 'NEW' : 'テスト版';
-const BETA_ROW = IS_IOS_APP ? '<div class="vsBetaRow"><em class="vsBeta">NEW</em><span>新しく入った対戦です。内容は変わることがあります</span></div>' : '<div class="vsBetaRow"><em class="vsBeta">テスト版</em><span>試しに公開中です。内容は変わることがあります</span></div>';
+const BETA_TAG = '';   // 1205online 持ち主 12/4「テスト版外していいよオンライン対戦」
+const BETA_ROW = '';
 // 対戦の id から守る位置(A = uid の小さい方の希望、B = 大きい方の希望)
 export function pickPos(mid, wa, wb) {
   const h = hash32('pos:' + mid), first = h & 1;
@@ -456,7 +456,7 @@ class Versus {
     if (modes && !modes.querySelector('[data-mode="versus"]')) {
       const b = document.createElement('button');
       b.className = 'mode'; b.dataset.mode = 'versus';
-      b.innerHTML = '<span class="ic ic-vs"></span><b>オンライン対戦</b><em class="vsBeta">' + (WEBLIM ? 'アプリ版' : BETA_TAG) + '</em>';   // 12/1 持ち主「オンライン対戦は今入れているのがテスト版であることを示して」
+      b.innerHTML = '<span class="ic ic-vs"></span><b>オンライン対戦</b>' + (BETA_TAG ? '<em class="vsBeta">' + BETA_TAG + '</em>' : '');   // 12/1 持ち主「オンライン対戦は今入れているのがテスト版であることを示して」
       const after = modes.querySelector('[data-mode="career"]') || modes.querySelector('[data-mode="game"]');
       if (after) after.after(b); else modes.prepend(b);
       b.addEventListener('click', (e) => { e.stopPropagation(); this.open(); });
