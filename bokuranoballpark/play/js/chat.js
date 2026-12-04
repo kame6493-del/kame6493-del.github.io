@@ -500,7 +500,7 @@ body.touch #chat .tk{max-width:min(240px,calc(100vw - 150px))}
   }
 }
 
-const WEBLIM = (() => { try { const C = window.Capacitor; if ((window.IPPOME_APP && !window.IPPOME_APP.web) || (C && C.isNativePlatform && C.isNativePlatform())) return false; } catch (e) { /* */ } return !new URLSearchParams(location.search).has('webfull'); })();   // 12/4 持ち主「ブラウザ版は機能を限定」: アプリでない時はオンラインの機能を止める(?webfull=1 で試験)
+const WEBLIM = (() => { try { const C = window.Capacitor; if ((window.IPPOME_APP && !window.IPPOME_APP.web) || (C && C.isNativePlatform && C.isNativePlatform())) return false; } catch (e) { /* */ } return false;   /* 1205online 持ち主「オンライン機能復活」: ブラウザ版でもオンラインを開ける */ void 0; })();   // 12/4 持ち主「ブラウザ版は機能を限定」: アプリでない時はオンラインの機能を止める(?webfull=1 で試験)
 let inst = null;
 const boot = () => {
   if (params.has('nochat') || params.has('noonline') || WEBLIM) return;   // 1204weblim

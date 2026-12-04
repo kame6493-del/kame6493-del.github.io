@@ -24,7 +24,7 @@ import * as Ev from './events.js?v=1130a';
 import * as Ugc from './ugc_report.js?v=1201rp';   // 12/1 相手の名前の「通報する」「この人を隠す」(Apple 1.2)。隠した相手は「対戦相手」と出す
 
 const params = new URLSearchParams(location.search);
-const WEBLIM = (() => { try { const C = window.Capacitor; if ((window.IPPOME_APP && !window.IPPOME_APP.web) || (C && C.isNativePlatform && C.isNativePlatform())) return false; } catch (e) { /* */ } return !new URLSearchParams(location.search).has('webfull'); })();   // 12/4 持ち主「ブラウザ版は機能を限定」: アプリでない時はオンラインの機能を止める(?webfull=1 で試験)
+const WEBLIM = (() => { try { const C = window.Capacitor; if ((window.IPPOME_APP && !window.IPPOME_APP.web) || (C && C.isNativePlatform && C.isNativePlatform())) return false; } catch (e) { /* */ } return false;   /* 1205online 持ち主「オンライン機能復活」: ブラウザ版でもオンラインを開ける */ void 0; })();   // 12/4 持ち主「ブラウザ版は機能を限定」: アプリでない時はオンラインの機能を止める(?webfull=1 で試験)
 const ROOT = 'bokura_vs/v1';
 const LOCALDB = (() => { const d = params.get('vsdb'); return d && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(d) ? d : null; })();
 const PROD_DB = 'https://oekakirace-default-rtdb.asia-southeast1.firebasedatabase.app';

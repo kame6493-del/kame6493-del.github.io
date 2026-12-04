@@ -8,7 +8,7 @@ import { STADIUMS } from '../js/stadiums.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const NAME = Object.fromEntries(STADIUMS.map((s) => [s.id, s.name]));
-const OLD = (() => { try { return /[?&]webfull=1/.test(location.search); } catch (e) { return false; } })();
+const OLD = true;   // 1205online 持ち主「アプリのみの表記も消して」: 「アプリ」の札と「続きはアプリで」を出さない(キャリアは最後まで・鍵の球場は「近日追加」)
 const APPSTORE = 'https://apps.apple.com/jp/app/id6837152603';
 const st = document.createElement('style');
 st.textContent = '#stadiumScreen .stFree{display:none !important}#stadiumScreen .ipSoon{font-size:11px;font-weight:900;white-space:nowrap}'
