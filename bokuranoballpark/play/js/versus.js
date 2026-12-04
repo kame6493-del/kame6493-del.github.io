@@ -24,6 +24,7 @@ import * as Ev from './events.js?v=1130a';
 import * as Ugc from './ugc_report.js?v=1201rp';   // 12/1 相手の名前の「通報する」「この人を隠す」(Apple 1.2)。隠した相手は「対戦相手」と出す
 
 const params = new URLSearchParams(location.search);
+const WEBLIM = (() => { try { const C = window.Capacitor; if ((window.IPPOME_APP && !window.IPPOME_APP.web) || (C && C.isNativePlatform && C.isNativePlatform())) return false; } catch (e) { /* */ } return !new URLSearchParams(location.search).has('webfull'); })();   // 12/4 持ち主「ブラウザ版は機能を限定」: アプリでない時はオンラインの機能を止める(?webfull=1 で試験)
 const ROOT = 'bokura_vs/v1';
 const LOCALDB = (() => { const d = params.get('vsdb'); return d && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(d) ? d : null; })();
 const PROD_DB = 'https://oekakirace-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -451,10 +452,11 @@ class Versus {
   // ------------------------------------------------ 画面
   build() {
     const modes = $('modes');
+    if (WEBLIM && modes) { const w = modes.querySelector('[data-mode="watch"] small'); if (w) w.remove(); }   // 1204weblim ブラウザ版はほかの人が出ないので(オンライン)を外す
     if (modes && !modes.querySelector('[data-mode="versus"]')) {
       const b = document.createElement('button');
       b.className = 'mode'; b.dataset.mode = 'versus';
-      b.innerHTML = '<span class="ic ic-vs"></span><b>オンライン対戦</b><em class="vsBeta">' + BETA_TAG + '</em>';   // 12/1 持ち主「オンライン対戦は今入れているのがテスト版であることを示して」
+      b.innerHTML = '<span class="ic ic-vs"></span><b>オンライン対戦</b><em class="vsBeta">' + (WEBLIM ? 'アプリ版' : BETA_TAG) + '</em>';   // 12/1 持ち主「オンライン対戦は今入れているのがテスト版であることを示して」
       const after = modes.querySelector('[data-mode="career"]') || modes.querySelector('[data-mode="game"]');
       if (after) after.after(b); else modes.prepend(b);
       b.addEventListener('click', (e) => { e.stopPropagation(); this.open(); });
@@ -486,7 +488,18 @@ class Versus {
       + `<span class="vsUz ${uz > 0 ? 'pos' : uz < 0 ? 'neg' : ''}">累計UZR ${uzTxt(uz)}${ug ? `<small>1試合${uzTxt(Math.round(uz / ug))}</small>` : ''}</span>`
       + (pn || diff ? `<small class="vsRecSub">ランキングの数${pn ? `・確定待ち ${pn}試合` : ''}${diff ? `・この端末の記録 ${R.w}勝${R.l}敗${R.d}分` : ''}</small>` : '') + `</div>`;
   }
+  webGate() {
+    const u = navigator.userAgent || '', d = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/i.test(u) ? 'android' : 'pc';
+    const store = `<a class="cBtn vsGo" href="https://apps.apple.com/jp/app/id6837152603" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;margin-top:10px">${d === 'pc' ? 'App Store で見る(iPhone)' : 'App Store で入れる(iPhone)'}</a>`;
+    const and = `<div class="vsRule" style="text-align:center;margin-top:10px">Android 版は近日公開します</div>`;
+    return `${this.bg(vsParkOf(Date.now()).id)}<div class="carSheet vsSheet">
+      <div class="cTop"><button class="cBack" data-a="back">戻る</button><h1 class="cLogo">オンライン対戦</h1></div>
+      <div class="cPanel cDark" style="padding:18px;line-height:1.8"><b style="font-size:17px">オンライン対戦はアプリ版で遊べます</b><br>ほかのプレイヤーと同じ打球で守備を競う対戦、球場でほかの人と会う機能、チャットはアプリ版だけです。ブラウザ版ではキャリア(高校まで)と浜風の球場をお試しで遊べます。</div>
+      ${d === 'android' ? and : store + and}
+    </div>`;
+  }
   open() {
+    if (WEBLIM) { this.state = 'web'; this.show(this.webGate()); return; }   // 1204weblim ブラウザ版はアプリへ案内
     if (!this.hooked) return;
     this.state = 'menu'; this.confirmReset = false;
     this.renderMenu();
