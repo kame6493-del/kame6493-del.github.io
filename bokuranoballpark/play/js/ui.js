@@ -422,7 +422,7 @@ body.photo #callBanner{display:none}@media (max-height:460px){ #callBanner{top:2
   resume() { this.hideAll(); this.app.onPause(false); }
   credits() {
     $('credits').classList.remove('hide');
-    fetch('CREDITS.md').then((r) => r.text()).then((t) => { $('credText').textContent = t.replace(/^#+\s*/gm, '').replace(/\|/g, ' ').replace(/-{3,}/g, ''); }).catch(() => {});
+    fetch('CREDITS.txt').then((r) => r.text()).then((t) => { $('credText').textContent = t.replace(/^#+\s*/gm, '').replace(/\|/g, ' ').replace(/-{3,}/g, ''); }).catch(() => {});
   }
   refresh() {
     { const b = $('stadiumPickBtn'); const id = this.sel.stadium || this.app.stadium || 'koshien';
