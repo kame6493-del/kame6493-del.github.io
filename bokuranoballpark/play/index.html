@@ -101,7 +101,7 @@ if(j){window.__lsBoot=j;document.documentElement.classList.add('lsBoot')}}catch(
 <link rel="stylesheet" href="./gear.css?v=1201monet2"><!-- 11/28 夜 道具ガチャ(js/gear.js)。12/1 ☆・月パスの 1 行・図鑑の節目 -->
 <link rel="stylesheet" href="./gacha3d.css?v=1201g3"><!-- 12/1 ガチャの 3D の演出・半額・ステップアップ・図鑑(js/gacha3d.js・js/gachaplus.js・js/gachasfx.js) -->
 <link rel="stylesheet" href="./locker.css?v=1201monet2"><!-- 11/26 着せ替え(ロッカー・コレクション・選手カードの枠) -->
-<link rel="stylesheet" href="./versus.css?v=1205rpthrow"><link rel="stylesheet" href="./vsmon.css?v=1202uzr3"><!-- 12/2 夜 対戦の課金の仕組み(js/vs_mon.js) --><!-- 11/30 夜 オンライン対戦(js/versus.js)。12/2 プロフィールカード・累計UZRのタブ(js/vs_profile.js) -->
+<link rel="stylesheet" href="./versus.css?v=1213uzr2"><link rel="stylesheet" href="./vsmon.css?v=1213monet"><!-- 12/2 夜 対戦の課金の仕組み(js/vs_mon.js) --><!-- 11/30 夜 オンライン対戦(js/versus.js)。12/2 プロフィールカード・累計UZRのタブ(js/vs_profile.js) -->
 <link rel="stylesheet" href="./ui_renew.css?v=1202load2"><!-- 12/1 UI 一新(持ち主「ホーム・ガチャ・モード・文字・全部」)。設計は site の外の ui_renew_1201\plan.md。12/1 13:10 演出の統一(--fx-* の決まり・最後の節) -->
 <link rel="stylesheet" href="./tutorial.css?v=1201tut2"><!-- 12/1 はじめての人むけのチュートリアル(js/tutorial.js) -->
 <link rel="stylesheet" href="./options.css?v=1201opt5"><!-- 12/1 夕 オプションの画面・一時停止を短く・タイトルの大ボタン 5 つ(js/options.js。作業 opt1201) -->
@@ -306,7 +306,7 @@ ls.classList.remove('hide')}catch(e){}document.documentElement.classList.remove(
   "./js/pitches.js": "./js/pitches.js?v=f721e6b0",
   "./js/play.js": "./js/play.js?v=f119170a",
   "./js/propsolid.js": "./js/propsolid.js?v=32c68b7f",
-  "./js/replay.js": "./js/replay.js?v=1205selfpov",
+  "./js/replay.js": "./js/replay.js?v=1213monet",
   "./js/rules.js": "./js/rules.js?v=a39ee43e",
   "./js/scoreboard.js": "./js/scoreboard.js?v=9f85521b",
   "./js/seiretsu.js": "./js/seiretsu.js?v=16f14a28",
@@ -327,7 +327,7 @@ ls.classList.remove('hide')}catch(e){}document.documentElement.classList.remove(
 <script type="module" src="./shop/web.js?v=1205on"></script>
 <script type="module" src="./js/hype.js?v=1201vq"></script><!-- 12/1 演出の統一: 紙吹雪の色は ui_renew.css の --fx-conf・動きを減らす時は紙吹雪と花火なし -->
 <script type="module" src="./js/standcatch.js?v=1130n"></script><!-- 11/25 スタンドで捕る・ボールが飛んでくる券(js/standcatch.js) -->
-<script type="module" src="./js/career.js?v=1205standin"></script><!-- 11/25 守備のキャリア(js/career.js・js/career_ui.js) -->
+<script type="module" src="./js/career.js?v=1213uzr2"></script><!-- 12/5 uzrreal1213 現実の UZR(js/uzr_real.js・js/uzr_tab.js) --><!-- 11/25 守備のキャリア(js/career.js・js/career_ui.js) -->
 <script type="module" src="./js/locker.js?v=1202uzr3"></script><!-- 11/26 着せ替え(js/cosmetics.js・js/locker.js) -->
 <script type="module" src="./js/share_x.js?v=1128n"></script><!-- 11/27 X でシェア(結果・キャリア完了・リプレイの絵と動画) -->
 <script type="module" src="./js/review_ask.js?v=1203thanks"></script><!-- 11/28 夜 レビューのお願いの札(rvcard1128)。11/27 アプリだけ OS 標準のレビューの窓(昇格・キャリア完了・ファインプレーのある勝ち)・不具合・要望を送る -->
@@ -337,12 +337,12 @@ ls.classList.remove('hide')}catch(e){}document.documentElement.classList.remove(
 <script type="module" src="./js/interfere.js?v=1130p"></script><!-- 11/29 夜 ぶつかり(人・打球・野手)・乱入して捕ったらアウト・ホームランボールの記念(js/interfere.js) -->
 <script type="module" src="./js/mischief.js?v=1130j"></script><!-- 11/29 夜 やんちゃ(叩く・殴る・投げて当てる・奪う)と自由度(拾う・捨てる・よじ登る・ジャンプ)。アプリ版(noPunch)は暴力と奪うを出さない(js/mischief.js) -->
 <script type="module" src="./js/gamesync.js?v=1130r"></script><script type="module" src="./js/whereis.js?v=1130i"></script><!-- 11/29 夜 誰がどこにいるか(地図の点・一覧・端の矢印) --><!-- 11/29 夜 同じ部屋で観戦の試合を同じにする(親が 1 球ごとに状態と乱数の種を書く。js/gamesync.js) -->
-<script type="module" src="./js/versus.js?v=1205standin"></script><!-- 12/5 夜 人が届かないスタンドインを選ばない・UZR に数えない VS_VER 7(standin1205)。 12/2 深夜 対戦の献立に新しい種類(際どい物だけ・5 球に 2 つまで)・VS_VER 4。 12/2 夜 UZR を career.js の新しい式にそろえた・VS_VER 3。 12/2 夜 課金の仕組み(js/vs_mon.js・vsmon.css・img/vsmon/。上位の見た目・好プレーの書き出し・成績表・シーズン・挑戦状と部屋・リプレイと分析)。 12/2 プロフィールカード(ランキングの行・VS の札・結果の相手・自分)・累計UZRランキング・位置ごとの通算・自己紹介(js/vs_profile.js)。 12/2 打球の種類(献立)・一塁三塁のファウルのゴロなし・版の印 v2。11/30 夜 オンライン対戦「同じ打球で対決」(5 球の UZR で勝負・日替わりの球場・勝ち越しランキング。js/versus.js) -->
+<script type="module" src="./js/versus.js?v=1213monet"></script><!-- 12/5 uzrreal1213 UZR を現実の作りに・内訳・VS_VER 8 --><!-- 12/5 夜 人が届かないスタンドインを選ばない・UZR に数えない VS_VER 7(standin1205)。 12/2 深夜 対戦の献立に新しい種類(際どい物だけ・5 球に 2 つまで)・VS_VER 4。 12/2 夜 UZR を career.js の新しい式にそろえた・VS_VER 3。 12/2 夜 課金の仕組み(js/vs_mon.js・vsmon.css・img/vsmon/。上位の見た目・好プレーの書き出し・成績表・シーズン・挑戦状と部屋・リプレイと分析)。 12/2 プロフィールカード(ランキングの行・VS の札・結果の相手・自分)・累計UZRランキング・位置ごとの通算・自己紹介(js/vs_profile.js)。 12/2 打球の種類(献立)・一塁三塁のファウルのゴロなし・版の印 v2。11/30 夜 オンライン対戦「同じ打球で対決」(5 球の UZR で勝負・日替わりの球場・勝ち越しランキング。js/versus.js) -->
 <script type="module" src="./js/sns.js?v=1205ext"></script><!-- 12/1 公式 SNS の入口(タイトルの左上・設定のクレジットの上) -->
 <script type="module" src="./js/titlebgm.js?v=1202bgm"></script><!-- 12/1 タイトルの BGM(Suno で作った歌なしの曲。タイトルとモード・球場を選ぶ画面の間だけ。js/titlebgm.js) -->
 <script type="module" src="./js/tutorial.js?v=1201tut2"></script><!-- 12/1 持ち主「初心者でも分かるようにチュートリアル入れてください チュートリアルはスキップしますか?みたいなのも入れて下さい」(初めの「やりますか?」・一時停止の「もう一度見る」・タイトルの「あそびかた」。js/tutorial.js・tutorial.css・img/tut) -->
 <script type="module" src="./js/options.js?v=1205discord"></script><!-- 12/1 夕 持ち主「オプション設定を追加してください」: 今ある設定を 1 か所に(タイトルの下の帯・一時停止から。js/options.js・options.css) -->
-<script type="module" src="./js/discord.js?v=1205discord"></script><!-- 12/5 持ち主「不具合がある場合はゲーム内ですがディスコードとかにも案内できるようにしてください」: 不具合・ご意見の案内(オプション・一時停止の「不具合・要望を送る」・読み込みの失敗・落ちた後の案内から Discord へ。js/discord.js。作業 discord1205) -->
+<script type="module" src="./js/discord.js?v=1213ver"></script><!-- 12/5 持ち主「不具合がある場合はゲーム内ですがディスコードとかにも案内できるようにしてください」: 不具合・ご意見の案内(オプション・一時停止の「不具合・要望を送る」・読み込みの失敗・落ちた後の案内から Discord へ。js/discord.js。作業 discord1205) -->
 <script type="module" async src="./js/news.js?v=1202news3"></script><!-- 12/2 夜 持ち主「ソシャゲのニュース画面みたいに」: お知らせ(タイトル左上の入口・未読の点・重要は起動時に 1 回自動で開く。アプリも公開中の news.json を読む) -->
 </body>
 </html>
