@@ -1,0 +1,40 @@
+// 線のアイコン(1.8px の線でそろえる)
+const s = (d, w = 24) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+export const ICON = {
+  back: s('<path d="M20 12H5M11 5l-7 7 7 7"/>'),
+  arr: s('<path d="M9 5l7 7-7 7"/>', 20).replace('<svg', '<svg class="arr"'),
+  lock: s('<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', 16),
+  check: s('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16),
+  cam: s('<path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/>'),
+  img: s('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-8 8.5"/>'),
+  print: s('<path d="M7 9V3.5h10V9M7 17H4.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H17"/><rect x="7" y="14" width="10" height="6.5"/>', 20),
+  infinity: s('<path d="M12 12c-2-2.7-3.6-4-5.5-4a4 4 0 0 0 0 8c1.9 0 3.5-1.3 5.5-4zm0 0c2 2.7 3.6 4 5.5 4a4 4 0 0 0 0-8c-1.9 0-3.5 1.3-5.5 4z"/>', 20),
+  timer: s('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 16),
+  save: s('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>'),
+  x: s('<path d="M6 6l12 12M18 6L6 18"/>'),
+  okSm: s('<circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/>', 22),
+  warnSm: s('<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5v.1"/>', 22),
+  badSm: s('<circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>', 22),
+  okBig: s('<circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.5 3.5 6.5-7"/>', 40),
+  warnBig: s('<path d="M12 3l10 17.5H2z"/><path d="M12 10v4.5M12 17.5v.1"/>', 40),
+  sun: s('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', 18),
+  person: s('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.8-4 3.6-6 7.5-6s6.7 2 7.5 6"/>', 18),
+  cap: s('<path d="M4 15.5c0-4.5 3.6-8 8-8s8 3.5 8 8M2.5 15.5h19"/><path d="M3 4l18 16"/>', 18),
+  share: s('<circle cx="6" cy="12" r="2.4"/><circle cx="17.5" cy="6" r="2.4"/><circle cx="17.5" cy="18" r="2.4"/><path d="M8.2 10.9l7.1-3.7M8.2 13.1l7.1 3.7"/>', 20),
+  coin: s('<ellipse cx="12" cy="6.5" rx="6.5" ry="2.6"/><path d="M5.5 6.5v4c0 1.4 2.9 2.6 6.5 2.6s6.5-1.2 6.5-2.6v-4M5.5 10.5v4c0 1.4 2.9 2.6 6.5 2.6s6.5-1.2 6.5-2.6v-4M5.5 14.5v3c0 1.4 2.9 2.6 6.5 2.6s6.5-1.2 6.5-2.6v-3"/>', 30),
+  noad: s('<path d="M4 10v4h3l5 4V6L7 10z"/><path d="M15.5 9.5c1 1.4 1 3.6 0 5M3 3l18 18"/>', 30),
+  phone: s('<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><rect x="9" y="7.5" width="6" height="5" rx=".6"/><path d="M10.5 18.5h3"/>', 44),
+  upload: s('<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M12 15.5v-6M9.5 12l2.5-2.5 2.5 2.5"/>', 44),
+  copier: s('<rect x="3.5" y="9" width="17" height="10" rx="1.5"/><path d="M6 9V4.5h12V9M7 15.5h10M7 19v1.5h10V19"/>', 44),
+  ruler: s('<rect x="2.5" y="8" width="19" height="8" rx="1" transform="rotate(-30 12 12)"/><path d="M7.5 13l1 1.7M10 11.6l.6 1M12.5 10.1l1 1.7M15 8.7l.6 1"/>', 22),
+  logo: s('<rect x="5" y="3" width="14" height="18" rx="1"/><circle cx="12" cy="10" r="3"/><path d="M7.5 21c.5-3.5 2.2-5 4.5-5s4 1.5 4.5 5"/>', 22),
+};
+const U = {
+  passport: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><circle cx="12" cy="10.5" r="3.2"/><path d="M8.8 10.5h6.4M12 7.3c-1.3 1.6-1.3 4.8 0 6.4M12 7.3c1.3 1.6 1.3 4.8 0 6.4M9 17.5h6"/>',
+  license: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><rect x="5" y="8.5" width="5" height="6.5" rx=".6"/><path d="M12.5 9.5h6M12.5 12h6M12.5 14.5h4"/>',
+  mynumber: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M5.5 9h7M5.5 12h5M5.5 15h6"/><rect x="14.5" y="8.5" width="4.5" height="6" rx=".6"/>',
+  zairyu: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><rect x="4.8" y="8" width="5" height="6.5" rx=".6"/><circle cx="16" cy="12" r="3.3"/><path d="M12.7 12h6.6M16 8.7c-1 1.3-1 5.3 0 6.6M16 8.7c1 1.3 1 5.3 0 6.6"/>',
+  resume: '<path d="M6 2.5h9l4 4v15H6z"/><path d="M15 2.5v4h4"/><rect x="8.5" y="6" width="4" height="5" rx=".5"/><path d="M8.5 14h8M8.5 17h8"/>',
+  exam: '<path d="M4 6.5L12 3l8 3.5-8 3.5z"/><path d="M7 8v5c0 1.5 2.2 3 5 3s5-1.5 5-3V8M20 6.5v6"/><path d="M8 20.5h8"/>',
+};
+export const iconFor = id => s(U[id] || U.resume, 28);
