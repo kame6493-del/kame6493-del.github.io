@@ -36,7 +36,7 @@ h2{font-size:19px;margin:30px 0 10px;padding-left:12px;border-left:5px solid var
 <main class="wrap"><div id="ga" class="gawrap">
 <h1>アプリ版のご案内</h1>
 <ul class="facts"><li>iPhone: App Store で「規格ぴったり証明写真」</li><li>Android: <a href="https://groups.google.com/g/AndroidClosedJP">テスターのグループ</a>に入ってから <a href="https://play.google.com/apps/testing/jp.shoumeishashin.app">テストに参加</a></li></ul></div>
-<a class="cta ghost" href="../app/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>ブラウザ版で撮る(保存は1回まで)<span>›</span></a>
+<a class="cta ghost" href="../app/"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>ブラウザ版で撮る(保存は3回まで)<span>›</span></a>
 </main><footer class="foot"><p>写真は端末の中だけで処理します。外へは送りません。広告は出ません。</p><p><a href="../privacy.html">プライバシーポリシー</a> ・ YURU Studio</p></footer>
 <script src="../app/js/config.js"></script>
 <script type="module">
@@ -45,7 +45,7 @@ import { ICON } from '../app/js/icons.js';
 const cfg = (window.SP_CONFIG || {}).get || {};
 injectGetAppCss();
 const el = document.getElementById('ga');
-el.innerHTML = '<img class="ga-art" src="../app/img/buy_art.png" alt="">' + getAppHTML(cfg, { heading: 'アプリ版なら何回でも', sub: 'ブラウザ版で保存できるのは1回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。値段はストアのページに出ます。',
+el.innerHTML = '<img class="ga-art" src="../app/img/buy_art.png" alt="">' + getAppHTML(cfg, { heading: 'アプリ版なら何回でも', sub: 'ブラウザ版で保存できるのは3回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。値段はストアのページに出ます。',
   features: [['何回でも保存できる', '回数の制限はありません。', ICON.infinity], ['撮り直し・別の用途も', 'パスポートのあとに履歴書、なども続けて作れます。', ICON.img], ['広告なし', '写真は端末の外へ送りません。', ICON.noad]], qr: '../app/img/qr_get.png' });
 wireGetApp(el, cfg);
 </script></body></html>

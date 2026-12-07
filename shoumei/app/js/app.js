@@ -16,7 +16,9 @@ const CFG = window.SP_CONFIG || { freeExports: 1 };
 const S = { usage: null, src: null, m: null, plan: null, photo: null, sheet: null, bg: false, bgColor: [255, 255, 255], result: null, stream: null, loop: 0 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const exportsUsed = () => +(LS && LS.getItem('shoumei.exports') || 0);
-const canExport = () => Buy.owned || exportsUsed() < (CFG.freeExports || 1);
+// 保存できる回数: アプリは freeExports、ブラウザ版は browserExports(config.js の1か所で変える)
+const freeLimit = () => Buy.isApp() ? (CFG.freeExports || 1) : (CFG.browserExports || CFG.freeExports || 1);
+const canExport = () => Buy.owned || exportsUsed() < freeLimit();
 function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('on'), 2600); }
 const today = () => { const d = new Date(); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; };
 
@@ -343,7 +345,7 @@ SCREENS.print = (o = {}) => {
 function browserNote() {
   if (Buy.isApp() || Buy.owned) return '';
   return canExport()
-    ? `<p class="browsernote" id="browsernote">ブラウザ版で保存できるのは1回です。撮り直しや別の用途の写真も保存するなら、アプリ版で。<button class="link inline" id="toapp">アプリ版について</button></p>`
+    ? `<p class="browsernote" id="browsernote">ブラウザ版で保存できるのは${freeLimit()}回です(あと${freeLimit() - exportsUsed()}回)。それより多く保存するなら、アプリ版で。<button class="link inline" id="toapp">アプリ版について</button></p>`
     : `<p class="browsernote used" id="browsernote">ブラウザ版の保存は使い終わりました。この続きはアプリ版でできます。<button class="link inline" id="toapp">アプリで続ける</button></p>`;
 }
 const GA_FEATS = () => [['何回でも保存できる', '回数の制限はありません。一度の購入で、ずっと使えます。', ICON.infinity], ['撮り直し・別の用途も', 'パスポートのあとに履歴書、なども続けて作れます。', ICON.img], ['広告なし', '写真は端末の外へ送りません。', ICON.noad]];
@@ -354,7 +356,7 @@ function openBuyBrowser(reason) {
   sheet.innerHTML = `<div class="sheet-in" role="dialog" aria-label="アプリ版のご案内">
     <button class="x" id="closebuy" aria-label="閉じる">${ICON.x}</button>
     <img class="buy-art" src="img/buy_art.png" alt="">
-    ${getAppHTML(CFG.get || {}, { heading: limit ? 'この続きはアプリで' : 'アプリ版なら何回でも', sub: limit ? 'ブラウザ版で保存できるのは1回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。' : 'ブラウザ版で保存できるのは1回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。', features: GA_FEATS(), qr: 'img/qr_get.png' })}</div>`;
+    ${getAppHTML(CFG.get || {}, { heading: limit ? 'この続きはアプリで' : 'アプリ版なら何回でも', sub: limit ? `ブラウザ版で保存できるのは${freeLimit()}回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。` : `ブラウザ版で保存できるのは${freeLimit()}回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。`, features: GA_FEATS(), qr: 'img/qr_get.png' })}</div>`;
   $('#closebuy').onclick = closeBuy;
   wireGetApp(sheet, CFG.get || {});
 }
