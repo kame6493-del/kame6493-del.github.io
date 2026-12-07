@@ -2,26 +2,118 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>ぼくらのボールパーク ブラウザ版は公開を停止しました</title>
-<link rel="icon" type="image/png" sizes="48x48" href="./img/hade_icon_48.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ぼくらのボールパーク | ブラウザ版は終わりました</title>
+<meta name="description" content="ぼくらのボールパークのブラウザ版は終わりました。iPhone と Android のアプリで遊べます。">
+<link rel="canonical" href="https://yurustudio.github.io/bokuranoballpark/play/">
+<meta name="robots" content="noindex">
+<meta property="og:site_name" content="YURU Studio">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ぼくらのボールパーク">
+<meta property="og:description" content="iPhone と Android のアプリで遊べます。">
+<meta property="og:url" content="https://yurustudio.github.io/bokuranoballpark/play/">
+<meta property="og:image" content="https://yurustudio.github.io/bokuranoballpark/play/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@apkderete">
+<meta name="theme-color" content="#071330">
+<link rel="icon" type="image/png" href="/bokuranoballpark/play/img/hade_icon_48.png">
+<link rel="apple-touch-icon" href="/bokuranoballpark/play/img/hade_icon_180.png">
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b2a4a;color:#fff;font-family:"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif}
-main{max-width:520px;padding:32px 24px;text-align:center;line-height:1.8}
-h1{font-size:22px;margin:0 0 16px}
-p{margin:0 0 14px;font-size:16px}
-a.btn{display:inline-block;margin-top:10px;padding:12px 28px;border-radius:999px;background:#2c6fe0;color:#fff;text-decoration:none;font-weight:700}
-small{display:block;margin-top:22px;color:#b9d3ee}
+:root{--bk1:#071330;--bk2:#0e2a5a;--bk-btn:#ff7a1a;--ink:#121826;--sub:#4a5568;--line:#dfe4ee}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;color:var(--ink);background:#fff;line-height:1.7;font-size:16px}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+.bar{background:#160b2e;color:#fff}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;height:44px;max-width:1080px}
+.bar a{text-decoration:none;font-size:15px;font-weight:800;letter-spacing:.04em}
+.bk{background:linear-gradient(180deg,var(--bk1) 0%,var(--bk2) 75%,#174a39 100%);color:#fff;padding:28px 0 34px}
+.title{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.title img{width:52px;height:52px;border-radius:13px;flex:none}
+.title h1{margin:0;font-size:27px;line-height:1.15;font-weight:900}
+.msg{margin:0;font-size:20px;font-weight:900;line-height:1.5}
+.msg2{margin:4px 0 0;font-size:16px}
+.stores{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 0}
+.store{display:flex;flex-direction:column;align-items:center;gap:10px;background:#fff;color:var(--ink);border-radius:16px;padding:18px 14px 14px}
+.store .os{margin:0;font-size:14px;font-weight:800;color:var(--bk2)}
+.store a.badge{display:block}
+.store a.badge img{height:56px;width:auto}
+.store a.badge.gp img{height:76px;margin:-10px -8px}
+.url{display:flex;align-items:center;gap:8px;width:100%;max-width:340px}
+.url .u{flex:1;min-width:0;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--sub);background:#f3f5fa;border:1px solid var(--line);border-radius:8px;padding:6px 8px;word-break:break-all;user-select:all;-webkit-user-select:all}
+.url button{flex:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--bk2);background:#fff;border:1px solid #b8c3d9;border-radius:8px;padding:6px 10px;cursor:pointer}
+.shot{margin:24px 0 0;border-radius:12px;overflow:hidden}
+.thanks{margin:16px 0 0;font-size:14px;opacity:.9}
+footer{padding:22px 0 30px;font-size:13.5px;color:var(--sub)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 18px}
+@media (max-width:620px){
+  .stores{grid-template-columns:1fr}
+  .title h1{font-size:24px}
+  .msg{font-size:18px}
+}
+/* スマホで開いた時は、その端末のストアを上に */
+html.android .store.ios{order:2}
 </style>
+<script>
+(function(){
+  var ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) document.documentElement.className += ' android';
+  // 古いページの Service Worker が残っていたら外す(このゲームの範囲だけ)
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function(rs){
+      rs.forEach(function(r){ if (r.scope.indexOf('/bokuranoballpark/') >= 0) r.unregister(); });
+    });
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
-<main>
-<h1>ブラウザ版は公開を停止しました</h1>
-<p>Android版の公開に向けた準備のため、ぼくらのボールパークのブラウザ版はいったん公開を停止しました。これまで遊んでくださった皆さん、ありがとうございました。</p>
-<p>これからはアプリから遊んでください。iPhone版は下のボタンから App Store で入れられます。</p>
-<a class="btn" href="https://apps.apple.com/jp/app/id6837152603">アプリを入れる(App Store)</a>
-<small>2026年12月4日</small>
+<header class="bar"><div class="wrap"><a href="/">YURU Studio</a></div></header>
+
+<main class="bk">
+  <div class="wrap">
+    <div class="title"><img src="/img/shots/i-bokura.webp" alt="" width="52" height="52"><h1>ぼくらのボールパーク</h1></div>
+    <p class="msg">ブラウザ版は終わりました。</p>
+    <p class="msg2">iPhone と Android のアプリで遊べます。</p>
+
+    <div class="stores">
+      <section class="store ios">
+        <p class="os">iPhone</p>
+        <a class="badge" href="https://apps.apple.com/jp/app/id6837152603"><img src="/img/appstore-badge-ja.svg" alt="App Store からダウンロード" width="153" height="56"></a>
+        <div class="url"><span class="u" aria-label="App Store の URL">https://apps.apple.com/jp/app/id6837152603</span><button type="button">コピー</button></div>
+      </section>
+      <section class="store gp">
+        <p class="os">Android</p>
+        <a class="badge gp" href="https://play.google.com/store/apps/details?id=jp.bokuranoballpark.app&amp;referrer=utm_source%3Dbrowser_end"><img src="/img/googleplay-badge-ja.webp" alt="Google Play で手に入れよう" width="256" height="76"></a>
+        <div class="url"><span class="u" aria-label="Google Play の URL">https://play.google.com/store/apps/details?id=jp.bokuranoballpark.app</span><button type="button">コピー</button></div>
+      </section>
+    </div>
+
+    <div class="shot"><img src="/img/top/bk-loop.webp" alt="ぼくらのボールパークのゲーム画面" width="800" height="396"></div>
+    <p class="thanks">ブラウザ版で遊んでくださった方、ありがとうございました。</p>
+  </div>
 </main>
+
+<footer><div class="wrap">
+  <a href="/">YURU Studio のトップ</a>
+  <a href="/bokuranoballpark/support.html">サポート</a>
+  <a href="/bokuranoballpark/privacy.html">プライバシー</a>
+  <a href="/bokuranoballpark/press/">プレスキット</a>
+</div></footer>
+
+<script>
+document.querySelectorAll('.url').forEach(function(box){
+  var u = box.querySelector('.u'), btn = box.querySelector('button');
+  var sel = function(){ var r = document.createRange(); r.selectNodeContents(u); var w = getSelection(); w.removeAllRanges(); w.addRange(r); };
+  btn.addEventListener('click', function(){
+    var done = function(){ btn.textContent = 'コピーしました'; setTimeout(function(){ btn.textContent = 'コピー'; }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u.textContent).then(done, function(){ sel(); document.execCommand('copy'); done(); });
+    else { sel(); document.execCommand('copy'); done(); }
+  });
+});
+</script>
 </body>
 </html>

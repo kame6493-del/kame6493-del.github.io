@@ -1,365 +1,118 @@
 <!doctype html>
-<html lang="ja" class="uiR"><!-- 12/1 UI 一新(ui_renew.css)。class を外すと前の見た目 -->
+<html lang="ja">
 <head>
 <meta charset="utf-8">
-<script src="./shop/store_prefix.js"></script>
-<script>/* 12/5 夜 loadfix1205 ブラウザ版の声「ロードが永遠に終わらない」(Pixel 9a・Android 17): 読み込みが止まった時に、止まったままにせず抜け道を出す。
-   ・3D の画面(WebGL)が作れない(ブラウザが描く所を何度も失った後は、そのページで作らせないことがある)→ main.js が最初で止まり「読み込みの準備中…」のままだった
-   ・部品(js)が読めない・読み込みの表示が 30 秒動かない(画面が見えている間)→ 同じく抜け道を出す
-   出すのは「軽い画質で開き直す」「開き直す」(と、進みが止まっただけの時は「このまま待つ」)。開き直した数は js/memguard.js と同じ sessionStorage の r4walk.reopen に書く。?nobootrescue=1 で無し */
-(function(){
-if(/[?&]nobootrescue=1/.test(location.search))return;
-var DC='https://discord.gg/KNgwKned4Q',shown=null,last='',lastT=Date.now(),hidT=0,Z=2147483600;
-function ready(){try{return!!(window.__app&&window.__app.ready)}catch(e){return false}}
-function lostUp(){var m=document.getElementById('memLost');return!!(m&&m.style.display!=='none')}
-function sig(){var a=document.getElementById('loadtxt'),b=document.querySelector('#bar i'),c=document.querySelector('#loadScreen .lsBar i');return(a?a.textContent:'')+'|'+(b?b.style.width:'')+'|'+(c?c.style.width:'')}
-function reopened(){try{var r=JSON.parse(sessionStorage.getItem('r4walk.reopen')||'null');return r&&Date.now()-(r.t||0)<180000?r.n||0:0}catch(e){return 0}}
-function lite(){try{return JSON.parse(localStorage.getItem('r4walk.q4')||'null')==='lite'}catch(e){return false}}
-function reopen(toLite){
-  if(toLite){try{localStorage.setItem('r4walk.q4',JSON.stringify('lite'))}catch(e){}try{var u=new URL(location.href);u.searchParams.delete('q');u.searchParams.delete('lite');history.replaceState(history.state,'',u.toString())}catch(e){}}
-  try{sessionStorage.setItem('r4walk.reopen',JSON.stringify({n:reopened()+1,t:Date.now()}))}catch(e){}
-  try{localStorage.removeItem('r4walk.alive')}catch(e){}
-  location.reload();
-}
-/* 12/6 webglfix1214 Chrome は GPU が落ちたサイトに、ブラウザを終わらせるまで 3D の画面を作らせないことがある(Pixel 9a・Android 17 の声。開き直すを押すたびに同じ札がくり返し出た)。
-   3D が作れない時は開き直すのボタンを出さず、ブラウザ(アプリの時はアプリ)を完全に閉じる手順だけを出す。js/memguard.js も同じ字(window.__glGuide)を使う。?nowebglfix=1 で前の形 */
-var NEWFIX=!/[?&]nowebglfix=1/.test(location.search);
-function glGuide(){
-  var C=window.Capacitor,app=false;try{app=!!(C&&C.isNativePlatform&&C.isNativePlatform())}catch(e){}
-  var ua=navigator.userAgent||'',and=/Android/i.test(ua),gsa=/GSA\//.test(ua);
-  if(app)return'この端末で、3D の画面が作れなくなっています。<br>このアプリを一度終わらせてから(使ったアプリの一覧から上へはらって閉じてから)開いてください。<br>それでも直らない時は、端末を再起動してください。';
-  var h='この端末のブラウザが、3D の画面を作らないようにしています。<br>このまま開き直しても直りません。';
-  if(and)h+='<ol style="text-align:left;margin:12px auto 0;padding-left:1.5em;max-width:320px"><li>画面の下から上へなぞって(または □ のボタンで)、使ったアプリの一覧を出す</li><li>'+(gsa?'Google アプリと Chrome':'Chrome(使っているブラウザ)')+'を上へはらって閉じる</li><li>Chrome を開き直して、このページを開く</li></ol>';
-  else h+='<br>ブラウザを一度完全に終わらせて(タブを閉じるだけでなく、ブラウザのアプリを終わらせて)から開いてください。';
-  return h+'<div style="margin-top:10px">それでも直らない時は、端末を再起動してください。</div>';
-}
-window.__glGuide=glGuide;
-function show(kind){
-  if(shown===kind||(shown&&kind==='stall'))return;
-  if(kind==='stall'&&(ready()||lostUp()))return;
-  var old=document.getElementById('bootRescue');if(old)old.remove();
-  if(!document.body){document.addEventListener('DOMContentLoaded',function(){show(kind)});return}
-  shown=kind;
-  var again=reopened()>0,lt=lite();
-  var msg=kind==='webgl'
-    ?'この端末のブラウザで、3D の画面が作れなくなっています。'+(again?'<br>開き直しても直らない時は、ブラウザを一度完全に終わらせてから開いてください。それでも直らない時は端末を再起動してください。':'<br>開き直してください。直らない時は、ブラウザを一度完全に終わらせてから開いてください。')
-    :kind==='script'?'読み込みに失敗しました。<br>電波の良い所で開き直してください。'
-    :'読み込みが進んでいないようです。'+(again?'<br>ほかのタブを閉じるか、ブラウザを一度完全に終わらせてから開いてください。':'<br>開き直すと直ることがあります。');
-  var el=document.createElement('div');el.id='bootRescue';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
-  el.style.cssText='position:fixed;inset:0;z-index:'+Z+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;background:rgba(6,14,40,.96);color:#fff;font:600 16px/1.65 system-ui,sans-serif;text-align:center;overflow:auto';
-  var B1='font:700 18px system-ui,sans-serif;padding:14px 26px;border-radius:14px;border:0;background:#f5c84a;color:#222;min-width:240px',B2='font:700 16px system-ui,sans-serif;padding:12px 22px;border-radius:14px;border:2px solid rgba(255,255,255,.6);background:transparent;color:#fff;min-width:240px';
-  var h='<div style="max-width:340px">'+msg+'</div>';
-  if(NEWFIX&&kind==='webgl')h='<div id="glGuide" style="max-width:360px">'+glGuide()+'</div>';   /* 12/6 webglfix1214 開き直すのボタンは出さない */
-  else{
-  if(!lt&&kind!=='script')h+='<button type="button" data-k="lite" style="'+B1+'">軽い画質で開き直す</button>';
-  h+='<button type="button" data-k="re" style="'+(lt||kind==='script'?B1:B2)+'">開き直す</button>';
-  }
-  if(kind==='stall')h+='<button type="button" data-k="wait" style="'+B2+'">このまま待つ</button>';
-  h+='<div style="font-size:12.5px;color:#cfe0ff">直らない時は <a href="'+DC+'" target="_blank" rel="noopener" style="color:#fff3b0">Discord で教えてください</a></div>';
-  el.innerHTML=h;
-  ['pointerdown','mousedown','touchstart','keydown'].forEach(function(t){el.addEventListener(t,function(e){e.stopPropagation()},t==='touchstart'?{passive:true}:false)});
-  el.addEventListener('click',function(e){var k=e.target&&e.target.getAttribute&&e.target.getAttribute('data-k');if(!k)return;e.stopPropagation();
-    if(k==='wait'){el.remove();shown=null;last='';lastT=Date.now();return}reopen(k==='lite')});
-  document.body.appendChild(el);
-  window.__bootRescue={kind:kind};
-}
-window.__bootRescueShow=show;
-addEventListener('error',function(e){
-  if(ready())return;
-  var m=String((e&&e.message)||(e&&e.error&&e.error.message)||'');
-  if(/WebGL/i.test(m)){show('webgl');return}
-  var t=e&&e.target;if(t&&t.tagName==='SCRIPT'&&t.type==='module'&&/main\.js/.test(t.src||''))show('script');
-},true);
-addEventListener('unhandledrejection',function(e){if(ready())return;var m=String(e&&e.reason&&e.reason.message||'');if(/WebGL/i.test(m))show('webgl')});
-setInterval(function(){
-  if(shown||ready())return;
-  if(document.hidden){hidT=Date.now();return}
-  if(hidT){hidT=0;lastT=Date.now()}
-  var s=sig();if(s!==last){last=s;lastT=Date.now();return}
-  if(Date.now()-lastT>30000)show('stall');
-},1000);
-})();</script>
-<style>/* 12/6 webglfix1214 「押すと字が崩れる」: 3D が作れず main.js が止まると、題字が絵(ui.js)に替わらず、絵の為の行の高さ 0(ui_v4.css)のまま 2 行が重なって崩れて見えた。絵でない時は行の高さを付ける */#title h1.logo:not(:has(img)){line-height:1.15}</style>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>ぼくらのボールパーク|ブラウザで遊べる3Dの野球の守備ゲーム</title>
-<meta name="description" content="グラブを構えて一人称で守る、3Dの野球ゲームです。守備の試合・ノック・守備のキャリア・ボールパークで過ごすを、ブラウザでそのまま遊べます。ボールパークで過ごす中で、客席に飛んでくる打球も捕れます。ブラウザ版の球場は浜風の球場です。球場・選手・学校はすべて架空です。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ぼくらのボールパーク | ブラウザ版は終わりました</title>
+<meta name="description" content="ぼくらのボールパークのブラウザ版は終わりました。iPhone と Android のアプリで遊べます。">
 <link rel="canonical" href="https://yurustudio.github.io/bokuranoballpark/play/">
-<meta property="og:site_name" content="YURU">
-<meta property="og:title" content="ぼくらのボールパーク|ブラウザで遊べる3Dの野球の守備ゲーム">
-<meta property="og:description" content="グラブを構えて一人称で守る、3Dの野球ゲームです。守備の試合・ノック・守備のキャリア・ボールパークで過ごすを、ブラウザでそのまま遊べます。ボールパークで過ごす中で、客席に飛んでくる打球も捕れます。ブラウザ版の球場は浜風の球場です。球場・選手・学校はすべて架空です。">
-<meta property="og:url" content="https://yurustudio.github.io/bokuranoballpark/play/">
-<meta property="og:type" content="website">
+<meta property="og:site_name" content="YURU Studio">
 <meta property="og:locale" content="ja_JP">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ぼくらのボールパーク">
+<meta property="og:description" content="iPhone と Android のアプリで遊べます。">
+<meta property="og:url" content="https://yurustudio.github.io/bokuranoballpark/play/">
 <meta property="og:image" content="https://yurustudio.github.io/bokuranoballpark/play/og.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="浜風の球場を上から見た守備の試合の場面と、外野で構える一人称の画面。題字はぼくらのボールパーク">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@apkderete">
-<link rel="icon" type="image/png" sizes="48x48" href="./img/hade_icon_48.png"><link rel="apple-touch-icon" href="./img/hade_icon_180.png"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#0a1030">
-<link rel="preload" href="./img/ui/bg_wide.webp?v=1201" as="image" media="(min-aspect-ratio:1/1)"><link rel="preload" href="./img/ui/bg_tall.webp?v=1201" as="image" media="(max-aspect-ratio:1/1)"><!-- 12/2 load1202 地の絵を先に(最初のこまが紺の無地だけにならない) -->
-<script>/* 12/2 load1202 持ち主「ロード中の画面がちょっと移行に違和感」: 読み直し(球場を選んだ・対戦の球場へ・前の球場へ戻る)の時は、最初のこまから読み込みの幕を出す。
-   前のページが消す直前に出した幕(main.js の setStadium が sessionStorage の r4walk.ls に残す)と同じ見た目で始めて、切れ目を無くす */
-(function(){try{var s=sessionStorage,j=null,n=Date.now();try{j=JSON.parse(s.getItem('r4walk.ls')||'null')}catch(e){}s.removeItem('r4walk.ls');if(j&&n-(j.t||0)>60000)j=null;
-if(!j){var g=null;try{g=JSON.parse(s.getItem('r4walk.vsGo')||'null')}catch(e){}if(g&&g.id&&n-(g.t||0)<180000)j={k:'vs',id:g.id};else if(s.getItem('r4walk.go')==='1')j={k:'go'}}
-if(j){window.__lsBoot=j;document.documentElement.classList.add('lsBoot')}}catch(e){}})();</script>
-<link rel="preload" href="./fonts/ui_head.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="./fonts/ui_body.woff2" as="font" type="font/woff2" crossorigin><!-- 12/1 字体は手元(fonts/ui_*.woff2)。外の Google Fonts は読まない -->
-<link rel="stylesheet" href="./ui.css?v=202611231530">
-<link rel="stylesheet" href="./ui_v3.css?v=202611231530">
-<link rel="stylesheet" href="./ui_v4.css">
-<link rel="stylesheet" href="./ui_v5.css?v=202611231530">
-<link rel="stylesheet" href="./stadium_picker.css?v=202611231530">
-<link rel="stylesheet" href="./fp.css?v=202611231530">
-<link rel="stylesheet" href="./mobile.css?v=1130cam">
-<link rel="stylesheet" href="./hype.css?v=1130g">
-<link rel="stylesheet" href="./load.css?v=202611301930">
-<link rel="stylesheet" href="./standcatch.css?v=1129t"><!-- 11/25 スタンドで捕る -->
-<link rel="stylesheet" href="./career.css?v=1201uz"><!-- 11/25 守備のキャリア -->
-<link rel="stylesheet" href="./gear.css?v=1201monet2"><!-- 11/28 夜 道具ガチャ(js/gear.js)。12/1 ☆・月パスの 1 行・図鑑の節目 -->
-<link rel="stylesheet" href="./gacha3d.css?v=1201g3"><!-- 12/1 ガチャの 3D の演出・半額・ステップアップ・図鑑(js/gacha3d.js・js/gachaplus.js・js/gachasfx.js) -->
-<link rel="stylesheet" href="./locker.css?v=1201monet2"><!-- 11/26 着せ替え(ロッカー・コレクション・選手カードの枠) -->
-<link rel="stylesheet" href="./versus.css?v=1213uzr2"><link rel="stylesheet" href="./vsmon.css?v=1213monet"><!-- 12/2 夜 対戦の課金の仕組み(js/vs_mon.js) --><!-- 11/30 夜 オンライン対戦(js/versus.js)。12/2 プロフィールカード・累計UZRのタブ(js/vs_profile.js) -->
-<link rel="stylesheet" href="./ui_renew.css?v=1202load2"><!-- 12/1 UI 一新(持ち主「ホーム・ガチャ・モード・文字・全部」)。設計は site の外の ui_renew_1201\plan.md。12/1 13:10 演出の統一(--fx-* の決まり・最後の節) -->
-<link rel="stylesheet" href="./tutorial.css?v=1201tut2"><!-- 12/1 はじめての人むけのチュートリアル(js/tutorial.js) -->
-<link rel="stylesheet" href="./options.css?v=1201opt5"><!-- 12/1 夕 オプションの画面・一時停止を短く・タイトルの大ボタン 5 つ(js/options.js。作業 opt1201) -->
-<link rel="stylesheet" href="./news.css?v=1202news1"><!-- 12/2 夜 お知らせ(js/news.js・news/news.json)とタイトルの並び替え(オンライン対戦を一番上の金に) -->
-<link rel="stylesheet" href="./gacha_tidy.css?v=1203gacha"><!-- 12/3 ガチャの画面の並べ方と結果の字の見やすさ(js/gear.js の gcTidy・gxTx) -->
+<meta name="theme-color" content="#071330">
+<link rel="icon" type="image/png" href="/bokuranoballpark/play/img/hade_icon_48.png">
+<link rel="apple-touch-icon" href="/bokuranoballpark/play/img/hade_icon_180.png">
+<style>
+:root{--bk1:#071330;--bk2:#0e2a5a;--bk-btn:#ff7a1a;--ink:#121826;--sub:#4a5568;--line:#dfe4ee}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;color:var(--ink);background:#fff;line-height:1.7;font-size:16px}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px}
+.bar{background:#160b2e;color:#fff}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;height:44px;max-width:1080px}
+.bar a{text-decoration:none;font-size:15px;font-weight:800;letter-spacing:.04em}
+.bk{background:linear-gradient(180deg,var(--bk1) 0%,var(--bk2) 75%,#174a39 100%);color:#fff;padding:28px 0 34px}
+.title{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.title img{width:52px;height:52px;border-radius:13px;flex:none}
+.title h1{margin:0;font-size:27px;line-height:1.15;font-weight:900}
+.msg{margin:0;font-size:20px;font-weight:900;line-height:1.5}
+.msg2{margin:4px 0 0;font-size:16px}
+.stores{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 0}
+.store{display:flex;flex-direction:column;align-items:center;gap:10px;background:#fff;color:var(--ink);border-radius:16px;padding:18px 14px 14px}
+.store .os{margin:0;font-size:14px;font-weight:800;color:var(--bk2)}
+.store a.badge{display:block}
+.store a.badge img{height:56px;width:auto}
+.store a.badge.gp img{height:76px;margin:-10px -8px}
+.url{display:flex;align-items:center;gap:8px;width:100%;max-width:340px}
+.url .u{flex:1;min-width:0;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--sub);background:#f3f5fa;border:1px solid var(--line);border-radius:8px;padding:6px 8px;word-break:break-all;user-select:all;-webkit-user-select:all}
+.url button{flex:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--bk2);background:#fff;border:1px solid #b8c3d9;border-radius:8px;padding:6px 10px;cursor:pointer}
+.shot{margin:24px 0 0;border-radius:12px;overflow:hidden}
+.thanks{margin:16px 0 0;font-size:14px;opacity:.9}
+footer{padding:22px 0 30px;font-size:13.5px;color:var(--sub)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 18px}
+@media (max-width:620px){
+  .stores{grid-template-columns:1fr}
+  .title h1{font-size:24px}
+  .msg{font-size:18px}
+}
+/* スマホで開いた時は、その端末のストアを上に */
+html.android .store.ios{order:2}
+</style>
+<script>
+(function(){
+  var ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) document.documentElement.className += ' android';
+  // 古いページの Service Worker が残っていたら外す(このゲームの範囲だけ)
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function(rs){
+      rs.forEach(function(r){ if (r.scope.indexOf('/bokuranoballpark/') >= 0) r.unregister(); });
+    });
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
-<canvas id="view"></canvas>
+<header class="bar"><div class="wrap"><a href="/">YURU Studio</a></div></header>
 
-<!-- タイトル: 遊ぶモードを選ぶ -->
-<section id="title" class="screen">
-  <div class="bgArt"></div>
-  <div class="titleBox">
-    <div class="logoWrap"><h1 class="logo">ぼくらのボールパーク</h1></div>
-    <div id="bar" class="bar"><i></i></div>
-    <div id="loadtxt" class="loadtxt">読み込みの準備中…</div>
-    <div id="modes" class="modes">
-      <button class="mode big" data-mode="game"><span class="ic ic-glove"></span><b>守備の試合</b></button>
-      <button class="mode" data-mode="knock"><span class="ic ic-ball"></span><b>ノック</b></button>
-      <button class="mode" data-mode="bat"><span class="ic ic-bat"></span><b>打席</b></button>
-      <button class="mode" data-mode="mound"><span class="ic ic-mound"></span><b>マウンド</b></button>
-      <button class="mode" data-mode="watch"><span class="ic ic-walk"></span><b>ボールパークで過ごす<small style="display:block;font-size:.72em;font-weight:700;opacity:.85;margin-top:1px">(オンライン)</small></b></button>
-      <!-- 11/25 夜 持ち主「スタンドで取るのモード要らない」→ タイトルの「スタンドで捕る」ボタンだけ外した。仕組み(js/standcatch.js)は「ボールパークで過ごす」の「ボールが飛んでくる券」で使うので残す -->
-      <button class="mode wide" data-mode="walk"><span class="ic ic-walk"></span><b>球場を歩く</b></button>
+<main class="bk">
+  <div class="wrap">
+    <div class="title"><img src="/img/shots/i-bokura.webp" alt="" width="52" height="52"><h1>ぼくらのボールパーク</h1></div>
+    <p class="msg">ブラウザ版は終わりました。</p>
+    <p class="msg2">iPhone と Android のアプリで遊べます。</p>
+
+    <div class="stores">
+      <section class="store ios">
+        <p class="os">iPhone</p>
+        <a class="badge" href="https://apps.apple.com/jp/app/id6837152603"><img src="/img/appstore-badge-ja.svg" alt="App Store からダウンロード" width="153" height="56"></a>
+        <div class="url"><span class="u" aria-label="App Store の URL">https://apps.apple.com/jp/app/id6837152603</span><button type="button">コピー</button></div>
+      </section>
+      <section class="store gp">
+        <p class="os">Android</p>
+        <a class="badge gp" href="https://play.google.com/store/apps/details?id=jp.bokuranoballpark.app&amp;referrer=utm_source%3Dbrowser_end"><img src="/img/googleplay-badge-ja.webp" alt="Google Play で手に入れよう" width="256" height="76"></a>
+        <div class="url"><span class="u" aria-label="Google Play の URL">https://play.google.com/store/apps/details?id=jp.bokuranoballpark.app</span><button type="button">コピー</button></div>
+      </section>
     </div>
-    <button id="start" class="hide" disabled>はじめる</button>
+
+    <div class="shot"><img src="/img/top/bk-loop.webp" alt="ぼくらのボールパークのゲーム画面" width="800" height="396"></div>
+    <p class="thanks">ブラウザ版で遊んでくださった方、ありがとうございました。</p>
   </div>
-  <style>.uiR #title a[href$="press/"]{top:calc(max(10px,env(safe-area-inset-top)) + 94px)!important}</style><!-- 12/5 お知らせの入口(news.js)と重ならないよう下へ -->
-  <!-- 11/25 プレスキット・配信ガイドラインへの小さいリンク(タイトルの画面だけに出る) -->
-  <a href="../press/" style="position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:2;font-size:12px;color:#fff;opacity:.85;text-shadow:0 1px 3px rgba(0,0,0,.9);text-decoration:underline">配信・プレスの方へ</a>
-</section>
+</main>
 
-<!-- 読み込み(球場を選んで決めた時。選んだ球場の絵・名前・進み具合) -->
-<section id="loadScreen" class="hide" aria-live="polite"><img class="lsLogo" src="./img/hade_logo.webp?v=1121h" alt="" decoding="async"><div class="lsKind"></div><div class="lsName"></div><div class="lsBar"><i></i></div><div class="lsTxt">読み込み中…</div></section>
-<script>/* 12/2 load1202 読み直しの時は幕をここで出す(main.js が動く前。行き先は head の r4walk.ls) */
-(function(){var j=window.__lsBoot,ls=document.getElementById('loadScreen');if(!j||!ls)return;try{var K={vs:'オンライン対戦・今日の球場',go:'球場へ移動しています',home:'前の球場へ戻ります'};
-ls.querySelector('.lsKind').textContent=K[j.k]||'';if(j.n)ls.querySelector('.lsName').textContent=j.n;if(j.id&&/^[a-z]+$/.test(j.id))ls.style.backgroundImage='url("img/stadium_thumbs/'+j.id+'.jpg")';
-ls.classList.remove('hide')}catch(e){}document.documentElement.classList.remove('lsBoot')})();</script>
+<footer><div class="wrap">
+  <a href="/">YURU Studio のトップ</a>
+  <a href="/bokuranoballpark/support.html">サポート</a>
+  <a href="/bokuranoballpark/privacy.html">プライバシー</a>
+  <a href="/bokuranoballpark/press/">プレスキット</a>
+</div></footer>
 
-<!-- ポジションを選ぶ(守備位置の図の上で) -->
-<section id="posScreen" class="screen hide">
-  <div class="bgArt"></div>
-  <div class="sheet">
-    <div class="head"><button class="back" data-back aria-label="戻る">戻る</button><h2>どこを守る?</h2></div>
-    <div id="field" class="field">
-      <svg viewBox="0 0 400 330" aria-hidden="true">
-        <path d="M200 318 L18 136 A258 258 0 0 1 382 136 Z" fill="#2f9e4f"/>
-        <path d="M200 318 L18 136 A258 258 0 0 1 382 136 Z" fill="url(#stripe)"/>
-        <path d="M200 312 L112 224 A124 124 0 0 1 288 224 Z" fill="#c9844e"/>
-        <path d="M200 290 L146 236 L200 182 L254 236 Z" fill="#3aa95a"/>
-        <circle cx="200" cy="238" r="9" fill="#c9844e"/>
-        <g fill="#fff"><rect x="196" y="286" width="8" height="8"/><rect x="250" y="232" width="8" height="8" transform="rotate(45 254 236)"/><rect x="196" y="178" width="8" height="8" transform="rotate(45 200 182)"/><rect x="142" y="232" width="8" height="8" transform="rotate(45 146 236)"/></g>
-        <path d="M200 318 L18 136 M200 318 L382 136" stroke="#fff" stroke-width="2.5" opacity=".9"/>
-        <defs><pattern id="stripe" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="20" height="40" fill="#fff" opacity=".07"/></pattern></defs>
-      </svg>
-    </div>
-    <button id="posNext" class="go">次へ</button>
-  </div>
-</section>
-
-<!-- 本数・難しさ・時間帯・視点 -->
-<section id="setScreen" class="screen hide">
-  <div class="bgArt"></div>
-  <div class="sheet">
-    <div class="head"><button class="back" data-back aria-label="戻る">戻る</button><h2 id="setTitle">守備の試合</h2></div>
-    <div class="opt" id="optCount"><div class="lab"><i class="li li-count"></i>本数</div><div class="seg" data-key="count"><button data-v="10">10</button><button data-v="50">50</button><button data-v="100">100</button></div></div>
-    <div class="opt" id="optStadium"><div class="lab"><i class="li li-stadium"></i>球場</div><button id="stadiumPickBtn" class="stPickBtn" type="button"><img alt=""><span class="stPickName"></span><b>選ぶ ›</b></button></div>
-    <div class="opt" id="optCheer"><div class="lab"><i class="li li-cheer"></i>応援</div><div class="seg" data-key="cheer"><button data-v="hs">高校野球</button><button data-v="pro">プロ野球風</button></div></div>
-    <div class="opt"><div class="lab"><i class="li li-time"></i>時間帯</div><div class="seg" data-key="time"><button data-v="day">昼</button><button data-v="night">ナイター</button></div></div>
-    <div class="opt" id="optView"><div class="lab"><i class="li li-view"></i>視点</div><div class="seg" data-key="view"><button data-v="3p">後ろから</button><button data-v="1p">自分の目</button></div></div>
-    <div id="setBest" class="best"></div>
-    <button id="setGo" class="go">プレイボール</button>
-  </div>
-</section>
-
-<!-- 一時停止 -->
-<section id="panel" class="screen hide">
-  <div class="sheet pause">
-    <div class="head"><h2>一時停止</h2><span id="fps"></span></div>
-    <button id="pzResume" class="go">続ける</button>
-    <button id="pzReplay" class="btn hide">リプレイを見る</button>
-    <div class="row2"><button id="pzRestart" class="btn">最初から</button><button id="pzTitle" class="btn">タイトルへ</button></div>
-    <div class="opt"><div class="lab"><i class="li li-view"></i>視点</div><div class="seg" id="views"><button data-v="3p">後ろから</button><button data-v="1p">自分の目</button></div></div>
-    <div class="opt"><div class="lab"><i class="li li-time"></i>時間帯</div><div class="seg" id="times"></div></div>
-    <div class="opt"><div class="lab"><i class="li li-sound"></i>音量</div>
-      <label class="vol"><span>全体</span><input type="range" id="volAll" min="0" max="100" value="80"></label>
-      <label class="vol"><span>球場</span><input type="range" id="volAmb" min="0" max="100" value="70"></label>
-      <label class="vol"><span>実況</span><input type="range" id="volVoice" min="0" max="100" value="80"></label>
-      <label class="vol"><span>応援歌</span><input type="range" id="volSong" min="0" max="150" value="100"></label>
-      <label class="vol"><span>歓声</span><input type="range" id="volCrowd" min="0" max="150" value="100"></label>
-      <label class="vol"><span>効果音</span><input type="range" id="volSfx" min="0" max="150" value="100"></label>
-      <label class="vol"><span>BGM</span><input type="range" id="volBgm" min="0" max="150" value="100"></label><!-- 12/1 持ち主「球場のBGM切る感じにも設定できますかね」(js/titlebgm.js) -->
-    </div>
-    <div class="opt"><div class="lab"><i class="li li-mic"></i>そのほか</div><div class="seg wrap"><button id="voiceBtn">実況</button><button id="soundBtn">音</button><button id="crowdBtn">観客</button><button id="photoBtn">写真</button><button id="bgmBtn" type="button">BGM</button></div></div>
-    <div class="opt"><div class="lab"><i class="li li-cheer"></i>観客の入り</div><div class="seg" id="fills"></div></div>
-    <div class="opt"><div class="lab"><i class="li li-eye"></i>画質</div><div class="seg" id="quals"></div><div id="liteNote" class="liteNote"></div></div><!-- 12/1 夕 画質は 標準・軽量 の 2 つ(main.js の setQualPref。作業 opt1201)。前の「軽量版」の入・切の行は外した -->
-    <div class="opt walkOnly"><div class="lab">ワープ</div><div class="grid" id="warps"></div></div>
-    <button id="credBtn" class="link">クレジット</button>
-    <button id="supportLink" class="link" type="button">不具合・要望を送る</button><!-- 11/27 js/review_ask.js(https://yurustudio.github.io/support/) -->
-  </div>
-</section>
-
-<!-- 結果 -->
-<section id="result" class="screen hide">
-  <div class="bgArt"></div>
-  <div class="sheet res">
-    <div id="resHead" class="resHead"></div>
-    <div id="resBody"></div>
-    <button id="resAgain" class="go">もう一度</button>
-    <div class="row2"><button id="resPos" class="btn">守る所を変える</button><button id="resClose" class="btn">タイトルへ</button></div>
-    <button id="resShare" class="btn xShareBtn">X でシェア</button><!-- 11/27 js/share_x.js -->
-  </div>
-</section>
-
-<section id="credits" class="screen hide">
-  <div class="sheet">
-    <div class="head"><button class="back" id="credBack">戻る</button><h2>クレジット</h2></div>
-    <div id="credText" class="cred"></div>
-  </div>
-</section>
-
-<!-- 遊んでいる間の部品 -->
-<div id="hud" class="hide"></div>
-<div id="board" class="hide"></div>
-<div id="digest" class="hide"><div class="dgBoard"></div><div class="dgLines"></div></div>
-<button id="skipBtn" class="hide">次の場面へ<small>Space</small></button>
-<button id="pauseBtn" class="corner hide" aria-label="一時停止"><i></i><i></i></button>
-<button id="viewBtn" class="corner hide" aria-label="視点を切り替える">視点</button>
-<div id="hint" class="hide"></div>
-<div id="prompt" class="hide"></div>
-<div id="cross" class="hide"></div>
-<div id="charge" class="hide"><i></i></div>
-<div id="toast"></div>
-<div id="stickZone" class="hide"></div>
-<div id="stick" class="hide"><div id="knob"></div></div>
-<div id="pad" class="hide">
-  <button class="basebtn" data-base="2"><b>二塁</b></button>
-  <button class="basebtn" data-base="3"><b>三塁</b></button>
-  <button class="basebtn" data-base="1"><b>一塁</b></button>
-  <button class="basebtn" data-base="0"><b>本塁</b></button>
-  <button class="basebtn cut" data-base="5"><b>中継</b></button>
-</div>
-<div id="acts" class="hide"><button id="btnJump" class="actbtn">ジャンプ</button><button id="btnDive" class="actbtn">飛び込む</button><button id="btnCall" class="actbtn hide">オーライ</button></div>
-<button id="jump" class="round hide">ジャンプ</button>
-<button id="act" class="round hide">座る</button>
-<button id="throwBtn" class="round hide">投げる</button>
-<button id="exitMode" class="hide">打席を出る</button>
-<div id="photoBar" class="hide"><button id="photoSave">この画面を保存</button><button id="photoExit">写真モードを終える</button></div>
-
-<script type="importmap">
-{ "imports": {
-  "three": "./vendor/three/build/three.module.js",
-  "three/addons/": "./vendor/three/examples/jsm/",
-  "three-mesh-bvh": "./vendor/three-mesh-bvh/build/index.module.js",
-  "./js/gear.js?v=1130a": "./js/gear.js?v=1203gacha",
-  "./js/points.js?v=1130a": "./js/points.js?v=1201monet2",
-  "./js/gachaplus.js?v=1201a": "./js/gachaplus.js?v=1201monet2",
-  "./js/events.js?v=1130a": "./js/events.js?v=1201monet2",
-  "./js/career_ui.js?v=1201rp": "./js/career_ui.js?v=1205standin",
-  "./js/ugc_report.js?v=1201rp": "./js/ugc_report.js?v=1202vsprof",
-  "./js/adfix.js": "./js/adfix.js?v=5221b800",
-  "./js/athletes.js": "./js/athletes.js?v=4aefbd62",
-  "./js/gachasfx.js?v=1201a": "./js/gachasfx.js?v=1214audiofix",
-  "./js/audio.js": "./js/audio.js?v=1214audiofix",
-  "./js/ball.js": "./js/ball.js?v=05d2685c",
-  "./js/ballsim.js": "./js/ballsim.js?v=1201qj",
-  "./js/batter.js": "./js/batter.js?v=bcb40cb6",
-  "./js/bench.js": "./js/bench.js?v=a2dde455",
-  "./js/brain.js": "./js/brain.js?v=a174c0e1",
-  "./js/breakfix.js": "./js/breakfix.js?v=8a855cef",
-  "./js/commentary.js": "./js/commentary.js?v=1201vq",
-  "./js/concprops.js": "./js/concprops.js?v=6093bc61",
-  "./js/cosmetics.js": "./js/cosmetics.js?v=1202uzr3",
-  "./js/crowd.js": "./js/crowd.js?v=4e7771dd",
-  "./js/cursorplay.js": "./js/cursorplay.js?v=5c1bb7aa",
-  "./js/defense.js": "./js/defense.js?v=1214aimfix",
-  "./js/fallguard.js": "./js/fallguard.js?v=a22e0354",
-  "./js/figures.js": "./js/figures.js?v=5a5227fb",
-  "./js/food_icons.js": "./js/food_icons.js?v=9ab923a3",
-  "./js/fpmitt.js": "./js/fpmitt.js?v=1201mitt",
-  "./js/freeplay.js": "./js/freeplay.js?v=4d5ba7dc",
-  "./js/gfx.js": "./js/gfx.js?v=1214webglfix",
-  "./js/gimmicks.js": "./js/gimmicks.js?v=1201sndleak",
-  "./js/guide.js": "./js/guide.js?v=1205standin",
-  "./js/hidskip.js": "./js/hidskip.js?v=ec3c5957",
-  "./js/hudprefs.js": "./js/hudprefs.js?v=1201wrap",
-  "./js/kanban.js": "./js/kanban.js?v=7b84e027",
-  "./js/kanban_atlas.js": "./js/kanban_atlas.js?v=ba38264a",
-  "./js/litesplit.js": "./js/litesplit.js?v=44b77daa",
-  "./js/memguard.js": "./js/memguard.js?v=1214webglfix",
-  "./js/menufix.js": "./js/menufix.js?v=aa4e3e37",
-  "./js/menus_real.js": "./js/menus_real.js?v=0bced62f",
-  "./js/mocap.js": "./js/mocap.js?v=c75e608b",
-  "./js/mokuhyo.js": "./js/mokuhyo.js?v=502937b5",
-  "./js/mokuhyo_data.js": "./js/mokuhyo_data.js?v=cdd9c9c7",
-  "./js/noalc.js": "./js/noalc.js?v=e2046e8d",
-  "./js/noalc_data.js": "./js/noalc_data.js?v=b80bb261",
-  "./js/noalc_lite.js": "./js/noalc_lite.js?v=0b1dfd79",
-  "./js/passages.js": "./js/passages.js?v=a1b67757",
-  "./js/physics.js": "./js/physics.js?v=11dd7589",
-  "./js/pitcher.js": "./js/pitcher.js?v=4266d34e",
-  "./js/pitches.js": "./js/pitches.js?v=f721e6b0",
-  "./js/play.js": "./js/play.js?v=f119170a",
-  "./js/propsolid.js": "./js/propsolid.js?v=32c68b7f",
-  "./js/replay.js": "./js/replay.js?v=1213monet",
-  "./js/rules.js": "./js/rules.js?v=a39ee43e",
-  "./js/scoreboard.js": "./js/scoreboard.js?v=9f85521b",
-  "./js/seiretsu.js": "./js/seiretsu.js?v=16f14a28",
-  "./js/stadium.js": "./js/stadium.js?v=088d54fe",
-  "./js/stadium_picker.js": "./js/stadium_picker.js?v=6078eb8d",
-  "./js/stadiums.js": "./js/stadiums.js?v=9efc2c56",
-  "./js/ui.js": "./js/ui.js?v=1205w",
-  "./js/uniform.js": "./js/uniform.js?v=1201park",
-  "./js/util.js": "./js/util.js?v=fbd2e730",
-  "./js/walkers.js": "./js/walkers.js?v=24a52a8e",
-  "./js/warpgen.js": "./js/warpgen.js?v=6fc4ea84",
-  "./js/watch.js": "./js/watch.js?v=1a57f1b1",
-  "./js/wayfinding.js": "./js/wayfinding.js?v=644d1e82"
-} }
+<script>
+document.querySelectorAll('.url').forEach(function(box){
+  var u = box.querySelector('.u'), btn = box.querySelector('button');
+  var sel = function(){ var r = document.createRange(); r.selectNodeContents(u); var w = getSelection(); w.removeAllRanges(); w.addRange(r); };
+  btn.addEventListener('click', function(){
+    var done = function(){ btn.textContent = 'コピーしました'; setTimeout(function(){ btn.textContent = 'コピー'; }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u.textContent).then(done, function(){ sel(); document.execCommand('copy'); done(); });
+    else { sel(); document.execCommand('copy'); done(); }
+  });
+});
 </script>
-<script src="./shop/config.js"></script><script src="./shop/gate.js"></script>
-<script type="module" src="./main.js?v=202612062000r1214"></script>
-<script type="module" src="./shop/web.js?v=1205on"></script>
-<script type="module" src="./js/hype.js?v=1201vq"></script><!-- 12/1 演出の統一: 紙吹雪の色は ui_renew.css の --fx-conf・動きを減らす時は紙吹雪と花火なし -->
-<script type="module" src="./js/standcatch.js?v=1130n"></script><!-- 11/25 スタンドで捕る・ボールが飛んでくる券(js/standcatch.js) -->
-<script type="module" src="./js/career.js?v=1213uzr2"></script><!-- 12/5 uzrreal1213 現実の UZR(js/uzr_real.js・js/uzr_tab.js) --><!-- 11/25 守備のキャリア(js/career.js・js/career_ui.js) -->
-<script type="module" src="./js/locker.js?v=1202uzr3"></script><!-- 11/26 着せ替え(js/cosmetics.js・js/locker.js) -->
-<script type="module" src="./js/share_x.js?v=1128n"></script><!-- 11/27 X でシェア(結果・キャリア完了・リプレイの絵と動画) -->
-<script type="module" src="./js/review_ask.js?v=1203thanks"></script><!-- 11/28 夜 レビューのお願いの札(rvcard1128)。11/27 アプリだけ OS 標準のレビューの窓(昇格・キャリア完了・ファインプレーのある勝ち)・不具合・要望を送る -->
-<script type="module" src="./js/online.js?v=1205w"></script><!-- 11/28 球場にほかの人がいる(歩く・客席・観戦だけ。見た目・スタンプ・手を振る。Realtime Database) -->
-<script type="module" src="./js/chat.js?v=1205w"></script><!-- 11/29 球場ごとのチャット(自由な文字・通報・見えなくする・伏せ字。js/chat.js) -->
-<script type="module" src="./js/social.js?v=1205w"></script><!-- 11/29 身ぶりの輪・殴る→警備員・グラウンドの立ち入り・捕った球を周りへ(js/social.js) -->
-<script type="module" src="./js/interfere.js?v=1130p"></script><!-- 11/29 夜 ぶつかり(人・打球・野手)・乱入して捕ったらアウト・ホームランボールの記念(js/interfere.js) -->
-<script type="module" src="./js/mischief.js?v=1130j"></script><!-- 11/29 夜 やんちゃ(叩く・殴る・投げて当てる・奪う)と自由度(拾う・捨てる・よじ登る・ジャンプ)。アプリ版(noPunch)は暴力と奪うを出さない(js/mischief.js) -->
-<script type="module" src="./js/gamesync.js?v=1130r"></script><script type="module" src="./js/whereis.js?v=1130i"></script><!-- 11/29 夜 誰がどこにいるか(地図の点・一覧・端の矢印) --><!-- 11/29 夜 同じ部屋で観戦の試合を同じにする(親が 1 球ごとに状態と乱数の種を書く。js/gamesync.js) -->
-<script type="module" src="./js/versus.js?v=1213monet"></script><!-- 12/5 uzrreal1213 UZR を現実の作りに・内訳・VS_VER 8 --><!-- 12/5 夜 人が届かないスタンドインを選ばない・UZR に数えない VS_VER 7(standin1205)。 12/2 深夜 対戦の献立に新しい種類(際どい物だけ・5 球に 2 つまで)・VS_VER 4。 12/2 夜 UZR を career.js の新しい式にそろえた・VS_VER 3。 12/2 夜 課金の仕組み(js/vs_mon.js・vsmon.css・img/vsmon/。上位の見た目・好プレーの書き出し・成績表・シーズン・挑戦状と部屋・リプレイと分析)。 12/2 プロフィールカード(ランキングの行・VS の札・結果の相手・自分)・累計UZRランキング・位置ごとの通算・自己紹介(js/vs_profile.js)。 12/2 打球の種類(献立)・一塁三塁のファウルのゴロなし・版の印 v2。11/30 夜 オンライン対戦「同じ打球で対決」(5 球の UZR で勝負・日替わりの球場・勝ち越しランキング。js/versus.js) -->
-<script type="module" src="./js/sns.js?v=1205ext"></script><!-- 12/1 公式 SNS の入口(タイトルの左上・設定のクレジットの上) -->
-<script type="module" src="./js/titlebgm.js?v=audiofix1214"></script><!-- 12/1 タイトルの BGM(Suno で作った歌なしの曲。タイトルとモード・球場を選ぶ画面の間だけ。js/titlebgm.js) -->
-<script type="module" src="./js/tutorial.js?v=1201tut2"></script><!-- 12/1 持ち主「初心者でも分かるようにチュートリアル入れてください チュートリアルはスキップしますか?みたいなのも入れて下さい」(初めの「やりますか?」・一時停止の「もう一度見る」・タイトルの「あそびかた」。js/tutorial.js・tutorial.css・img/tut) -->
-<script type="module" src="./js/options.js?v=1205discord"></script><!-- 12/1 夕 持ち主「オプション設定を追加してください」: 今ある設定を 1 か所に(タイトルの下の帯・一時停止から。js/options.js・options.css) -->
-<script type="module" src="./js/discord.js?v=1214ver"></script><!-- 12/5 持ち主「不具合がある場合はゲーム内ですがディスコードとかにも案内できるようにしてください」: 不具合・ご意見の案内(オプション・一時停止の「不具合・要望を送る」・読み込みの失敗・落ちた後の案内から Discord へ。js/discord.js。作業 discord1205) -->
-<script type="module" async src="./js/news.js?v=1202news3"></script><!-- 12/2 夜 持ち主「ソシャゲのニュース画面みたいに」: お知らせ(タイトル左上の入口・未読の点・重要は起動時に 1 回自動で開く。アプリも公開中の news.json を読む) -->
 </body>
 </html>
