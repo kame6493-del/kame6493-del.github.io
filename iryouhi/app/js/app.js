@@ -386,6 +386,8 @@ function vSettings() {
 }
 
 // ---------- 買う画面 ----------
+// 購入の窓口の名前(iPhone・iPad は App Store、ほかは Google Play)
+function storeName() { try { return window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios' ? 'App Store' : 'Google Play'; } catch (e) { return 'Google Play'; } }
 // ブラウザ版: 買えないので、アプリ版へ移る案内にする(端末で出し分け・getapp.js)
 function vGetApp() {
   injectGetAppCss();
@@ -421,7 +423,7 @@ function vBuy() {
                <button class="link" data-act="restore-purchase">購入を戻す(機種変更・入れ直しの時)</button>`
             : `<div class="card blue"><p>ブラウザ版では購入できません。Android のアプリ版で購入すると、すべての機能が使えます。</p></div>${CFG.playUrl ? `<a class="btn" href="${CFG.playUrl}" target="_blank" rel="noopener" style="text-decoration:none">Google Play で見る</a>` : ''}`}
     ${P.message ? `<p class="note" style="text-align:center">${esc(P.message)}</p>` : ''}
-    <p class="note">購入は Google Play を通して行います。データは購入の後もこの端末の中だけにあります。</p>
+    <p class="note">購入は ${storeName()} を通して行います。データは購入の後もこの端末の中だけにあります。</p>
   </div>`;
 }
 
@@ -594,7 +596,7 @@ document.addEventListener('click', async e => {
   if (a === 'font-set') { D.fontScale = +ds.v; persist(); applyFont(); closeSheet(); return render(); }
   if (a === 'buy') { S.buyReason = ''; S.back = 'settings'; return go('buy'); }
   if (a === 'privacy') {
-    sheet(`<h3>プライバシーについて</h3><p>領収書の写真、読み取った文字、記録はすべてこの端末の中に保存します。読み取り(文字の認識)も端末の中で行い、外へは送りません。</p><p>アカウントの登録はありません。広告は入れていません。アプリ版の購入の確認だけ、Google Play と購入の管理のサービス(RevenueCat)と通信します。このとき記録や写真は送りません。</p><p>バックアップのファイルは、自分で選んだ保存先に置かれます。</p><button class="btn" data-act="close">閉じる</button>`); return;
+    sheet(`<h3>プライバシーについて</h3><p>領収書の写真、読み取った文字、記録はすべてこの端末の中に保存します。読み取り(文字の認識)も端末の中で行い、外へは送りません。</p><p>アカウントの登録はありません。広告は入れていません。アプリ版の購入の確認だけ、${storeName()} と購入の管理のサービス(RevenueCat)と通信します。このとき記録や写真は送りません。</p><p>バックアップのファイルは、自分で選んだ保存先に置かれます。</p><button class="btn" data-act="close">閉じる</button>`); return;
   }
   if (a === 'faq') {
     sheet(`<h3>よくある質問</h3>

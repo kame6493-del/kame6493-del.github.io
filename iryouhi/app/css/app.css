@@ -219,3 +219,6 @@ button { cursor: pointer; }
 .getapp .ga-sub, .getapp .ga-wait, .getapp .ga-note, .getapp .ga-steps li { font-size: 1rem; }
 .getapp .ga-feats b { font-size: 1.05rem; } .getapp .ga-feats span { font-size: .92rem; }
 .getapp .ga-other h4 { font-size: 1.05rem; }
+
+/* iPad など広い画面: 列を広げて、端末の幅の大半を使う(12/7 iOS 版) */
+@media (min-width: 900px) { #app, .nav, .sheet .panel { max-width: 780px; } }
