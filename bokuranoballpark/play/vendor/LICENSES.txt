@@ -1,0 +1,2 @@
+fflate.module.js  fflate 0.8.2 (101arrowz) MIT License
+qrcode.js         qrcode-generator 1.4.4 (Kazuhiko Arase) MIT License

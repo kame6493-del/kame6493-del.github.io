@@ -53,6 +53,31 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 18px}
   .title h1{font-size:24px}
   .msg{font-size:18px}
 }
+/* ブラウザ版の記録をアプリへ(12/7 xfer1216) */
+.xfer{margin:22px 0 0;background:#fff;color:var(--ink);border-radius:16px;padding:20px 18px 18px}
+.xfer h2{margin:0 0 6px;font-size:18px;line-height:1.4;font-weight:900;color:var(--bk2)}
+.xfer p{margin:0}
+.xfer .have{margin:6px 0 0;font-size:16px;font-weight:700}
+.xfer .have b{font-weight:900}
+.xfer .nw{white-space:nowrap}
+.xfer .soon{margin:12px 0 0;padding:10px 12px;border-left:4px solid var(--bk-btn);background:#fff6ee;font-size:14.5px;line-height:1.65}
+.xfer ol{margin:12px 0 0;padding:0 0 0 1.4em;font-size:15px}
+.xfer ol li{margin:2px 0}
+.xfer .go{display:block;width:100%;margin:16px 0 0;font:inherit;font-size:16px;font-weight:900;color:#fff;background:var(--bk-btn);border:0;border-radius:12px;padding:13px 10px;cursor:pointer}
+.xfer .go:disabled{opacity:.6;cursor:default}
+.xfer .out{margin:14px 0 0}
+.xfer textarea{display:block;width:100%;height:96px;resize:vertical;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:#f3f5fa;border:1px solid var(--line);border-radius:8px;padding:8px;word-break:break-all}
+.xfer .row{display:flex;align-items:center;gap:10px;margin:8px 0 0;flex-wrap:wrap}
+.xfer .row button{font:inherit;font-size:14px;font-weight:800;color:var(--bk2);background:#fff;border:1px solid #b8c3d9;border-radius:8px;padding:8px 16px;cursor:pointer}
+.xfer .row small{font-size:13px;color:var(--sub)}
+.xfer .qr{margin:14px 0 0;display:flex;gap:14px;align-items:center}
+.xfer .qr img{width:280px;height:280px;max-width:100%;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;flex:none}
+.xfer .qr p{font-size:13.5px;color:var(--sub)}
+.xfer .warn{margin:12px 0 0;font-size:14px;font-weight:800;color:#b3261e}
+.xfer .note{margin:8px 0 0;font-size:13.5px;color:var(--sub)}
+.xfer .none{font-size:15px}
+.xfer .none a{color:var(--bk2);font-weight:700}
+@media (max-width:620px){ .xfer .qr{flex-direction:column;align-items:flex-start} }
 /* スマホで開いた時は、その端末のストアを上に */
 html.android .store.ios{order:2}
 </style>
@@ -91,6 +116,32 @@ html.android .store.ios{order:2}
       </section>
     </div>
 
+    <section class="xfer" id="xfer" hidden>
+      <h2>ブラウザ版の記録をアプリへ引き継ぐ</h2>
+      <div id="xHave" hidden>
+        <p class="have" id="xSum"></p>
+        <p class="soon">アプリでの受け取りは、次のアプリの更新(1.2.16)から使えます。コードは今のうちに作って、メモアプリなどに残しておいてください。</p>
+        <ol>
+          <li>このページで引き継ぎコードを作って、コピーする</li>
+          <li>アプリを入れて、タイトルの「オプション」から「ブラウザ版から引き継ぐ」を開く</li>
+          <li>コードを貼って、引き継ぐ</li>
+        </ol>
+        <button type="button" class="go" id="xMake">引き継ぎコードを作る</button>
+        <div class="out" id="xOut" hidden>
+          <textarea id="xCode" readonly aria-label="引き継ぎコード"></textarea>
+          <div class="row"><button type="button" id="xCopy">コピー</button><small id="xLen"></small></div>
+          <div class="qr" id="xQr" hidden><img id="xQrImg" alt="引き継ぎコードの QR コード"><p>アプリを入れるスマホとちがう端末で開いている時は、スマホのカメラでこの QR を読むと、コードを写せます。</p></div>
+          <p class="note" id="xLong" hidden>コードが長いので QR にはしていません。コピーして、自分あてのメールやメモでスマホに送ってください。</p>
+          <p class="warn">コードは人に見せないでください。</p>
+          <p class="note">コードには、選手の成績・持ち物と、ランキングに載っている自分の名義が入っています。人に渡すと、その人があなたの記録で遊べてしまいます。コードは作った時の記録の写しです。</p>
+        </div>
+      </div>
+      <div id="xNone" hidden>
+        <p class="none">このブラウザには、ブラウザ版の記録が見つかりませんでした。遊んでいたのと同じ端末・同じブラウザで、このページを開いてください。</p>
+        <p class="note" id="xOther"></p>
+      </div>
+    </section>
+
     <div class="shot"><img src="/img/top/bk-loop.webp" alt="ぼくらのボールパークのゲーム画面" width="800" height="396"></div>
     <p class="thanks">ブラウザ版で遊んでくださった方、ありがとうございました。</p>
   </div>
@@ -113,6 +164,84 @@ document.querySelectorAll('.url').forEach(function(box){
     else { sel(); document.execCommand('copy'); done(); }
   });
 });
+</script>
+<script src="./vendor/qrcode.js"></script>
+<script type="module">
+// 12/7 ブラウザ版の記録をアプリへ(xfer1216)。このページはブラウザ版と同じ場所にあるので、残っている記録(localStorage)を読める。
+// 読むだけで、書き換えない。コードは「BPX1-」+ base64url(zlib(JSON))。アプリ(1.2.16 の js/xfer.js)が同じ形で読む。
+//   JSON = { f: 'bokura-xfer', v: 1, t: 作った時刻, o: 作ったサイト, k: { 鍵: 中身の文字列 } }
+//   ブラウザ版は保存の名前の頭に "bokuraweb." を付けていた(shop/store_prefix.js)。k には頭を外した名前で入れる。
+import { zlibSync, strToU8 } from './vendor/fflate.module.js';
+const PRE = 'bokuraweb.';
+// 端末ごと・一時的な物は入れない
+const SKIP = new Set(['r4walk.alive', 'r4walk.inPlay', 'r4walk.resumeTry', 'r4walk.reopen', 'r4walk.memSafe', 'r4walk.q2', 'r4walk.q3', 'r4walk.q4', 'r4walk.lite', 'r4walk.liteHintOff',
+  'r4walk.rank.cache', 'r4walk.rank.busy', 'r4walk.rank.closed', 'r4walk.rank.lite', 'r4walk.evcache.v1', 'r4walk.news.cache.v1', 'r4walk.warmed', 'r4walk.vs.live', 'r4walk.vs.fakeuid',
+  'r4walk.view2', 'r4walk.viewReset1', 'bp.age.v1', 'bp.early']);
+const $ = (id) => document.getElementById(id);
+function collect() {
+  const keys = [];
+  try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) { return null; }
+  const pre = keys.some((x) => x.startsWith(PRE + 'r4walk.')) ? PRE : '';   // 頭なしは試験版(play_test)の記録
+  const k = {};
+  for (const key of keys) {
+    if (pre && !key.startsWith(pre)) continue;
+    const n = key.slice(pre.length);
+    if (!/^(r4walk|bp)\./.test(n) || SKIP.has(n)) continue;
+    let v = null; try { v = localStorage.getItem(key); } catch (e) { v = null; }
+    if (typeof v === 'string' && v.length < 300000) k[n] = v;
+  }
+  return k;
+}
+const J = (k, n) => { try { return JSON.parse(k[n] || 'null'); } catch (e) { return null; } };
+const uzrText = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(2);
+function summary(k) {
+  const C = J(k, 'r4walk.career.v1'), H = J(k, 'r4walk.career.hof.v1'), B = J(k, 'r4walk.bp.v1');
+  const games = C && C.tot && +C.tot.games > 0 ? Math.round(+C.tot.games) : 0;
+  const uzr = C && C.tot && Number.isFinite(+C.tot.uzr) ? +C.tot.uzr : 0;
+  const hof = Array.isArray(H) ? H.length : 0, bp = B && Number.isFinite(+B.bp) ? Math.max(0, Math.round(+B.bp)) : 0;
+  const has = games > 0 || hof > 0 || (B && +B.total > 0);
+  return { has, games, uzr, hof, bp, name: C && typeof C.name === 'string' ? C.name : '' };
+}
+function b64url(u8) {
+  let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function makeCode(k) {
+  const j = JSON.stringify({ f: 'bokura-xfer', v: 1, t: Date.now(), o: location.hostname, k });
+  return 'BPX1-' + b64url(zlibSync(strToU8(j), { level: 9 }));
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const k = collect(), S = k ? summary(k) : { has: false };
+$('xfer').hidden = false;
+if (S.has) {
+  $('xHave').hidden = false;
+  const parts = [`<span class="nw"><b>${S.games}試合</b></span>`, `<span class="nw">UZR <b>${uzrText(S.uzr)}</b></span>`];
+  if (S.hof) parts.push(`<span class="nw">殿堂入りの選手 ${S.hof}人</span>`);
+  if (S.bp) parts.push(`<span class="nw">BP ${S.bp.toLocaleString()}</span>`);
+  $('xSum').innerHTML = `このブラウザに ${parts.join('・')} の記録があります。` + (S.name ? `<br><small>選手: ${esc(S.name)}</small>` : '');
+  $('xMake').addEventListener('click', () => {
+    const code = makeCode(collect() || k);
+    $('xCode').value = code; $('xOut').hidden = false; $('xMake').textContent = 'コードを作り直す';
+    $('xLen').textContent = code.length.toLocaleString() + ' 文字';
+    let qr = false;
+    if (code.length <= 2000 && window.qrcode) {
+      try { const q = window.qrcode(0, 'L'); q.addData(code); q.make(); $('xQrImg').src = q.createDataURL(4, 4); qr = true; } catch (e) { qr = false; }
+    }
+    $('xQr').hidden = !qr; $('xLong').hidden = qr;
+    $('xOut').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('xCopy').addEventListener('click', () => {
+    const t = $('xCode'), btn = $('xCopy');
+    const done = () => { btn.textContent = 'コピーしました'; setTimeout(() => { btn.textContent = 'コピー'; }, 1800); };
+    const old = () => { t.focus(); t.select(); try { document.execCommand('copy'); } catch (e) { /* */ } done(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(done, old); else old();
+  });
+} else {
+  $('xNone').hidden = false;
+  // 2 つのサイト(yurustudio と kame6493-del)は記録が別々。もう一方で遊んでいた人のために
+  const other = location.hostname === 'kame6493-del.github.io' ? 'yurustudio.github.io' : location.hostname === 'yurustudio.github.io' ? 'kame6493-del.github.io' : '';
+  if (other) $('xOther').innerHTML = `${other} のアドレスで遊んでいた方は、<a href="https://${other}/bokuranoballpark/play/#xfer">そちらのページ</a>を開いてください。`;
+}
 </script>
 </body>
 </html>
