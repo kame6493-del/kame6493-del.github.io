@@ -211,3 +211,11 @@ button { cursor: pointer; }
 .rec .p small { display: block; color: var(--sub); font-weight: 400; font-size: .82rem; }
 .rec .a { font-weight: 800; white-space: nowrap; }
 .sheet[hidden] { display: none; }
+/* ブラウザ版: アプリ版への案内 */
+.ga-top { background: var(--main-d); color: #fff; text-align: center; font-weight: 800; font-size: 1.15rem; padding: 12px 14px; }
+.getapp .ga-h { font-size: 1.35rem; text-align: center; }
+.getapp .ga-sub { text-align: center; }
+.getapp .buy-art { width: 30%; max-width: 130px; }
+.getapp .ga-sub, .getapp .ga-wait, .getapp .ga-note, .getapp .ga-steps li { font-size: 1rem; }
+.getapp .ga-feats b { font-size: 1.05rem; } .getapp .ga-feats span { font-size: .92rem; }
+.getapp .ga-other h4 { font-size: 1.05rem; }

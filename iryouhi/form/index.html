@@ -34,12 +34,17 @@ td{padding:12px;border-top:1px solid var(--l);vertical-align:top}td:first-child{
 .others a{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--l);border-radius:12px;padding:12px 14px;margin:8px 0;text-decoration:none;color:var(--t);font-weight:700}
 .others a::after{content:"›";font-size:1.5rem;color:var(--m)}
 .cards a{display:block;border:1.5px solid var(--l);border-radius:14px;padding:12px 14px;margin:8px 0;text-decoration:none;color:var(--t)}.cards b{display:block;font-size:1.1rem}.cards span{color:var(--s);font-size:.92rem}
+.appband{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px;padding:10px 14px;border:1.5px solid var(--l);border-radius:12px;background:var(--p);color:var(--t);text-decoration:none;font-size:.88rem;line-height:1.55}
+.appband b{display:inline-block;margin-right:8px;padding:0 8px;border-radius:6px;background:var(--m);color:#fff;font-size:.75rem;line-height:1.8;vertical-align:1px}
+.appband em{font-style:normal;color:var(--m);font-weight:700;white-space:nowrap;font-size:.82rem}
+.cta.ghost{background:#fff;color:var(--m)!important;border:2px solid var(--m);font-size:1.05rem;min-height:52px}
+.ga-art{display:block;width:40%;max-width:180px;margin:4px auto 8px}
 .foot{background:#F2F8F8;color:var(--s);font-size:.88rem;padding:18px 16px;text-align:center}
 </style></head>
 <body><header class="top"><a href="../"><img src="../img/icon.png" alt=""><span>医療費控除<br>領収書まとめ</span></a></header>
 <main class="wrap"><div class="crumb"><a href="../">ホーム</a> › 使い方ガイド</div>
 <h1>医療費集計フォームの列と入れ方</h1>
-<p class="lead">国税庁の医療費集計フォームは Excel の様式で、入力したデータを確定申告書等作成コーナーの医療費控除の入力画面で読み込めます。令和8年分の特集ページでは Ver.3.1 が配られています(2026年12月7日に確認)。</p>
+<p class="lead">国税庁の医療費集計フォームは Excel の様式で、入力したデータを確定申告書等作成コーナーの医療費控除の入力画面で読み込めます。令和8年分の特集ページでは Ver.3.1 が配られています(2026年12月7日に確認)。</p><a class="appband" href="../get/"><span><b>アプリ版</b>家族の分・件数の制限なし・集計フォーム(Excel)の書き出し</span><em>くわしく ›</em></a>
 <h2>列の並び</h2><table><tr><th>項目</th><th>国税庁のページの記載(要約)</th></tr><tr><td>医療を受けた人</td><td>全角10文字以内</td></tr><tr><td>病院・薬局などの名称</td><td>全角20文字以内</td></tr><tr><td>医療費の区分</td><td>診療・治療/医薬品購入/介護保険サービス/その他の医療費。当てはまる物に「該当する」(複数可)</td></tr><tr><td>支払った医療費の金額</td><td>半角数字9桁以内</td></tr><tr><td>左のうち、補填される金額</td><td>半角数字9桁以内</td></tr><tr><td>支払年月日</td><td>任意</td></tr></table><p>入るのは995件までです。補填される金額は、その給付の目的となった医療費の金額を限度として差し引き、ほかの医療費からは差し引かない、と様式に注意書きがあります。</p><h2>読み込みの流れ</h2><ol class="steps"><li>作成コーナーの「医療費控除」で、適用する控除に「医療費控除」を選ぶ</li><li>「医療費集計フォームを利用する」を選び「集計フォーム読込画面へ」</li><li>「ファイルを選択」でファイルを選び「選択したファイルを読み込む」</li><li>読込結果を確かめて「次へ」</li></ol><p>アプリの書き出しは、国税庁の様式そのものに行を入れて作ります(列・シート名・入力規則は様式のまま)。読み込んだ後は、作成コーナーの画面に出た内容を必ず確かめてください。</p>
 <div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="currentColor"/></svg><span>個別の判断は、国税庁の案内を確かめるか、税務署に相談してください。このページは国税庁のページの内容を短くまとめた物です。</span></div>
 <a class="cta" href="../app/">この画面で始める ›</a>

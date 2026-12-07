@@ -172,3 +172,9 @@ img { display: block; max-width: 100%; }
 .toast { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 24px); transform: translate(-50%, 20px); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: .25s; pointer-events: none; z-index: 20; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .nosub { display: block; color: var(--ink); margin-top: 6px; font-size: 14.5px; }
+/* ブラウザ版: アプリ版への案内 */
+.browsernote { margin: 6px 16px 0; padding: 12px 14px; border-radius: 14px; background: var(--blue-bg); color: var(--ink); font-size: 13.5px; line-height: 1.7; }
+.browsernote.used { background: var(--warn-bg); }
+.link.inline { display: inline; padding: 0 0 0 4px; font-size: 13.5px; text-decoration: underline; }
+.sheet-in .ga { margin-top: 4px; } .sheet-in .ga-h { text-align: center; font-size: 21px; } .sheet-in .ga-sub { text-align: center; }
+.sheet-in .ga ~ *, .sheet-in .buy-art + .ga { } .sheet-in img.buy-art:has(+ .ga) { width: 42%; }

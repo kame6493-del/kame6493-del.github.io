@@ -6,6 +6,7 @@ import { loadVision, measure, judgeBackground } from './vision.js';
 import { toCanvas, rotate, renderPhoto, renderSheet, toJpeg, canvasOf } from './render.js';
 import { createPurchase } from './purchase.js';
 import { ICON, iconFor } from './icons.js';
+import { getAppHTML, wireGetApp, injectGetAppCss } from './getapp.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const scr = $('#screen'), sheet = $('#sheet'), toastEl = $('#toast');
@@ -43,7 +44,7 @@ SCREENS.home = () => {
   <h2 class="sec">${iconFor('exam')}国家試験の願書</h2>
   ${usageList(USAGES.filter(u => u.group === 'exam'))}
   ${privacyLine}
-  <footer class="homefoot"><button class="link" id="howprint">${ICON.print}コンビニでの印刷のしかた</button>${Buy.owned ? '' : `<button class="link" id="openbuy">${ICON.infinity}何回でも使える版について</button>`}</footer>`;
+  <footer class="homefoot"><button class="link" id="howprint">${ICON.print}コンビニでの印刷のしかた</button>${Buy.owned ? '' : `<button class="link" id="openbuy">${ICON.infinity}${Buy.isApp() ? '何回でも使える版について' : 'アプリ版について(何回でも保存)'}</button>`}</footer>`;
   scr.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { S.usage = byId(b.dataset.u); go('prep'); });
   $('#howprint').onclick = () => go('print', { back: 'home' });
   const ob = $('#openbuy'); if (ob) ob.onclick = () => openBuy();
@@ -277,15 +278,17 @@ SCREENS.result = () => {
     <div class="ruled"><img src="${S.sheet.toDataURL('image/jpeg', .9)}" alt="L判に並べた画像"></div>
     <p class="cap">下の目盛りを、刷ったあと定規で測ってください。10mmなら等倍です。</p></section>
   <div class="dock row sticky"><button class="btn ghost" id="share">${ICON.share}共有</button><button class="btn primary" id="save">${ICON.save}保存</button></div>
+  ${browserNote()}
   <button class="link center" id="howprint">${ICON.print}コンビニでの印刷のしかた</button>`;
   wireBack();
+  const ga = $('#toapp'); if (ga) ga.onclick = () => openBuy(canExport() ? 'info' : 'limit');
   $('#save').onclick = () => save(S.sheet, `証明写真_${u.name}_L判_${today()}.jpg`);
   $('#share').onclick = () => save(S.sheet, `証明写真_${u.name}_L判_${today()}.jpg`, true);
   $('#save1').onclick = () => save(S.photoHi, `証明写真_${u.name}_${u.h}x${u.w}mm_${today()}.jpg`);
   $('#howprint').onclick = () => go('print', { back: 'result' });
 };
 async function save(canvas, name, share = false) {
-  if (!canExport()) { openBuy(); return; }
+  if (!canExport()) { openBuy('limit'); return; }
   const jpg = await toJpeg(canvas, 0.95, canvas === S.photoHi ? 600 : 300);
   const C = window.Capacitor, P = C && C.isNativePlatform && C.isNativePlatform() ? C.Plugins : null;
   try {
@@ -300,6 +303,8 @@ async function save(canvas, name, share = false) {
     }
     if (!Buy.owned && LS) LS.setItem('shoumei.exports', exportsUsed() + 1);
     toast('保存しました');
+    const bn = $('#browsernote'); if (bn) bn.outerHTML = browserNote();
+    const ga = $('#toapp'); if (ga) ga.onclick = () => openBuy(canExport() ? 'info' : 'limit');
   } catch (e) { if (!(e && /cancel/i.test(String(e.message || e)))) toast('保存できませんでした'); }
 }
 
@@ -334,8 +339,28 @@ SCREENS.print = (o = {}) => {
 };
 
 // ---- 何回でも使える版
-function openBuy() {
+// ブラウザ版の仕上がりの画面に出す、保存の回数の一言(アプリでは出さない)
+function browserNote() {
+  if (Buy.isApp() || Buy.owned) return '';
+  return canExport()
+    ? `<p class="browsernote" id="browsernote">ブラウザ版で保存できるのは1回です。撮り直しや別の用途の写真も保存するなら、アプリ版で。<button class="link inline" id="toapp">アプリ版について</button></p>`
+    : `<p class="browsernote used" id="browsernote">ブラウザ版の保存は使い終わりました。この続きはアプリ版でできます。<button class="link inline" id="toapp">アプリで続ける</button></p>`;
+}
+const GA_FEATS = () => [['何回でも保存できる', '回数の制限はありません。一度の購入で、ずっと使えます。', ICON.infinity], ['撮り直し・別の用途も', 'パスポートのあとに履歴書、なども続けて作れます。', ICON.img], ['広告なし', '写真は端末の外へ送りません。', ICON.noad]];
+function openBuyBrowser(reason) {
+  injectGetAppCss();
+  sheet.hidden = false;
+  const limit = reason === 'limit';
+  sheet.innerHTML = `<div class="sheet-in" role="dialog" aria-label="アプリ版のご案内">
+    <button class="x" id="closebuy" aria-label="閉じる">${ICON.x}</button>
+    <img class="buy-art" src="img/buy_art.png" alt="">
+    ${getAppHTML(CFG.get || {}, { heading: limit ? 'この続きはアプリで' : 'アプリ版なら何回でも', sub: limit ? 'ブラウザ版で保存できるのは1回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。' : 'ブラウザ版で保存できるのは1回です。アプリ版は一度の購入で、回数の制限なく使えます。サブスクではありません。', features: GA_FEATS(), qr: 'img/qr_get.png' })}</div>`;
+  $('#closebuy').onclick = closeBuy;
+  wireGetApp(sheet, CFG.get || {});
+}
+function openBuy(reason) {
   const app = Buy.isApp();
+  if (!app && !Buy.owned) return openBuyBrowser(reason);
   sheet.hidden = false;
   sheet.innerHTML = `<div class="sheet-in" role="dialog" aria-label="何回でも使える版">
     <button class="x" id="closebuy" aria-label="閉じる">${ICON.x}</button>
@@ -353,7 +378,7 @@ function openBuy() {
   const r = $('#restore'); if (r) r.onclick = () => Buy.restore();
 }
 function closeBuy() { sheet.hidden = true; sheet.innerHTML = ''; }
-Buy.onChange = () => { if (!sheet.hidden) { if (Buy.owned) { closeBuy(); toast('何回でも使える版になりました'); } else openBuy(); } };
+Buy.onChange = () => { if (!sheet.hidden && Buy.isApp()) { if (Buy.owned) { closeBuy(); toast('何回でも使える版になりました'); } else openBuy(); } };
 Buy.init();
 
 // ?u=passport で用途を選んだ所から始める(案内のページから来た時)

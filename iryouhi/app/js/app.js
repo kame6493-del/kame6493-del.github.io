@@ -5,6 +5,7 @@ import { parseReceipt } from './parse.js';
 import { load, save, putPhoto, getPhoto, delPhoto, shrink, makeBackup, restoreBackup, backupName } from './store.js';
 import { createPurchase } from './purchase.js';
 import { I } from './icons.js';
+import { getAppHTML, wireGetApp, injectGetAppCss } from './getapp.js';
 
 const CFG = window.IR_CONFIG || {};
 const $ = s => document.querySelector(s);
@@ -76,7 +77,7 @@ function vHome() {
     ? s.byPerson.map(p => `<button class="row" data-act="records" data-person="${p.personId}">${I.person.replace('<svg', '<svg class="lead"')}<span class="name">${esc(p.name)}<small>${p.count}件</small></span><span class="amt">${yen(p.total)}<small>円</small></span>${I.chev.replace('<svg', '<svg class="chev"')}</button>`).join('')
     : s.byPayee.map(p => `<button class="row" data-act="records" data-payee="${esc(p.payee)}">${I.hospital.replace('<svg', '<svg class="lead"')}<span class="name">${esc(p.payee)}<small>${p.count}件${p.transport ? '(交通費)' : ''}</small></span><span class="amt">${yen(p.total)}<small>円</small></span>${I.chev.replace('<svg', '<svg class="chev"')}</button>`).join('');
   const lim = !owned() && D.records.length >= FREE_LIMIT - 5
-    ? `<div class="limit"><span>${D.records.length >= FREE_LIMIT ? `記録が${FREE_LIMIT}件になりました。` : `あと${FREE_LIMIT - D.records.length}件記録できます。`}</span><button class="outline-btn" data-act="go" data-to="buy">すべて使える版</button></div>` : '';
+    ? `<div class="limit"><span>${D.records.length >= FREE_LIMIT ? `記録が${FREE_LIMIT}件になりました。` : `あと${FREE_LIMIT - D.records.length}件記録できます。`}</span><button class="outline-btn" data-act="go" data-to="buy">${P.isApp() ? 'すべて使える版' : 'アプリ版について'}</button></div>` : '';
   return `${bar(`一覧(${D.year}年の医療費)`, { right: `<button class="icon-btn" data-act="go" data-to="settings" aria-label="設定">${I.gear}</button>` })}
   <div class="body with-nav">
     <div class="total"><span class="lbl">今年の合計</span><span class="num" data-total>${yen(s.net)}<small>円</small></span></div>
@@ -318,7 +319,7 @@ function vExport() {
     ${probs.length ? `<div class="problems"><b>書き出す前に直す所があります</b>${probs.slice(0, 6).map(p => `<span>・${esc(p.message)}</span>`).join('')}${probs.length > 6 ? `<span>ほか${probs.length - 6}件</span>` : ''}</div>` : ''}
     <button class="card export-card" data-act="xlsx" style="text-align:left">
       <span class="ficon" style="background:#1D7044">X</span>
-      <span class="t"><b>医療費集計フォーム(Excel)</b><span>国税庁の医療費集計フォーム(Ver.3.1)と同じ形式で出力します${owned() ? '' : '(すべて使える版)'}</span></span>${I.chev.replace('<svg', '<svg style="width:24px;height:24px;flex:none"')}</button>
+      <span class="t"><b>医療費集計フォーム(Excel)</b><span>国税庁の医療費集計フォーム(Ver.3.1)と同じ形式で出力します${owned() ? '' : P.isApp() ? '(すべて使える版)' : '(アプリ版の機能)'}</span></span>${I.chev.replace('<svg', '<svg style="width:24px;height:24px;flex:none"')}</button>
     <button class="card export-card" data-act="pdf" style="text-align:left">
       <span class="ficon" style="background:#C62828;font-size:1rem">PDF</span>
       <span class="t"><b>領収書の写真つき PDF</b><span>領収書の写真と一覧をまとめたファイルを作成します</span></span>${I.chev.replace('<svg', '<svg style="width:24px;height:24px;flex:none"')}</button>
@@ -385,8 +386,26 @@ function vSettings() {
 }
 
 // ---------- 買う画面 ----------
+// ブラウザ版: 買えないので、アプリ版へ移る案内にする(端末で出し分け・getapp.js)
+function vGetApp() {
+  injectGetAppCss();
+  const r = S.buyReason;
+  const top = { limit: `記録が${FREE_LIMIT}件になりました`, xlsx: 'Excel の書き出しはアプリ版で', person: '家族の分はアプリ版で' }[r];
+  const heading = { limit: '家族の分も、1年分も、アプリで', xlsx: '集計フォームの書き出しはアプリで', person: '家族の分も、アプリでまとめられます' }[r] || '家族の分も、1年分も、アプリで';
+  const sub = r === 'limit' ? `ブラウザ版で記録できるのは、本人の分の${FREE_LIMIT}件までです。アプリ版は一度の購入で、次の3つが使えるようになります。`
+    : 'ブラウザ版で使えるのは、本人の分の記録だけです。アプリ版は一度の購入で、次の3つが使えるようになります。';
+  const feats = [['件数の制限なし', '1年分、家族全員の領収書を記録できます', I.infinity], ['家族の追加', '人ごとに分けて合計できます', I.family], ['国税庁の集計フォーム(Excel)の書き出し', '医療費集計フォームと同じ並びで書き出せます', I.excel]];
+  return `${bar('アプリ版のご案内', { back: S.back || 'home' })}${top ? `<div class="ga-top">${esc(top)}</div>` : ''}<div class="body getapp" style="--ga:var(--main);--ga-bg:var(--panel)">
+    <img class="buy-art" src="img/buy_art.png" alt="">
+    ${getAppHTML(CFG.get || {}, { heading, sub, features: feats, qr: 'img/qr_get.png' })}
+    <div class="card blue"><p>ブラウザ版の記録は、このブラウザの中に残ります。アプリ版へは、設定の「バックアップ」で書き出したファイルを読み込んで移せます。</p></div>
+    <p class="note">一度払うだけ・サブスクなし・広告なし。医療費控除の対象かどうかの判断はしません。</p>
+  </div>`;
+}
+
 function vBuy() {
   const app = P.isApp();
+  if (!app && !owned()) return vGetApp();
   const reason = { limit: `記録は${FREE_LIMIT}件まで使えます。続けて記録するには、すべて使える版にしてください。`, xlsx: '集計フォーム(Excel)の書き出しは、すべて使える版の機能です。', person: '家族を足すのは、すべて使える版の機能です。' }[S.buyReason] || '';
   return `${bar('すべて使える版', { back: S.back || 'home' })}<div class="body">
     <img class="buy-art" src="img/buy_art.png" alt="">
@@ -411,6 +430,7 @@ function render() {
   applyFont();
   const v = { intro: vIntro, home: vHome, records: vRecords, camera: vCamera, review: vReview, persons: vPersons, transport: vTransport, export: vExport, settings: vSettings, buy: vBuy }[S.route] || vHome;
   $('#screen').innerHTML = v();
+  if (S.route === 'buy' && !P.isApp()) wireGetApp($('#screen'), CFG.get || {});
   if (S.route === 'camera') startCamera();
   const rf = $('#restore-file'); if (rf) rf.onchange = () => restoreAsk(rf.files[0]);
 }
