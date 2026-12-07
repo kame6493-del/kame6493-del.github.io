@@ -4,4 +4,4 @@
 window.IR_CONFIG = window.IR_CONFIG || { rcKeys: { ios: 'appl_ryWlPpjoEHCKVGHHvfillHudHhC', android: 'goog_OxVpXAWrluExNfEQBcOFUfzDmcP' }, playUrl: 'https://play.google.com/store/apps/details?id=jp.iryouhi.matome', ntaForm: 'https://www.nta.go.jp/taxes/shiraberu/shinkoku/tokushu/keisubetsu/iryou-shuukei.htm',
   get: { page: 'https://yurustudio.github.io/iryouhi/get/',
     ios: { appId: '6843886393', mode: 'auto' },
-    android: { mode: 'soon', group: 'https://groups.google.com/g/AndroidClosedJP', testing: 'https://play.google.com/apps/testing/jp.iryouhi.matome', store: 'https://play.google.com/store/apps/details?id=jp.iryouhi.matome' } } };
+    android: { mode: 'testing', group: 'https://groups.google.com/g/AndroidClosedJP', testing: 'https://play.google.com/apps/testing/jp.iryouhi.matome', store: 'https://play.google.com/store/apps/details?id=jp.iryouhi.matome' } } };
