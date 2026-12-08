@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>はじめてのおいわい — お宮参り・お食い初め・七五三の日取り</title>
+<meta name="description" content="生年月日を入れると、お宮参り・お食い初め・ハーフバースデー・初節句・1歳・七五三の日付と六曜を出します。1週間前と前の日のお知らせ、記念カードも。入れた内容と写真は端末の外へ送りません。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' data: blob:">
+<meta name="theme-color" content="#E0607E">
+<link rel="stylesheet" href="css/oiwai.css">
+<link rel="icon" href="img/icon.png">
+</head>
+<body>
+<header class="bar"><h1 id="title">はじめてのおいわい</h1></header>
+<main id="view"></main>
+<nav class="tabs" id="tabs" hidden>
+  <button data-tab="days" class="on"><span class="ic ic-days"></span>日取り</button>
+  <button data-tab="card"><span class="ic ic-card"></span>カード</button>
+  <button data-tab="prep"><span class="ic ic-prep"></span>準備</button>
+  <button data-tab="settings"><span class="ic ic-set"></span>設定</button>
+</nav>
+<script src="js/settings.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
