@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+<meta name="theme-color" content="#ededed">
+<title>布あてパーソナルカラー</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/base.css">
+</head>
+<body>
+<main id="app">
+
+  <section class="scr" data-scr="home">
+    <img class="hero" src="art/intro.webp" alt="" width="1200" height="751">
+    <h1 class="title">布あて<br>パーソナルカラー</h1>
+    <p class="lead">カメラを鏡にして、色の布を顔の下に当てます。2色を見比べて、顔色が明るく見える方を選んでいくと、似合う色の季節と色見本が出ます。</p>
+    <p class="lead small">カメラが色を決めることはありません。映像は保存も送信もしません。</p>
+    <div class="menu">
+      <button class="row" data-go="light">色の布で見比べる<i>›</i></button>
+      <button class="row" data-go="body">骨格のセルフチェック<i>›</i></button>
+      <button class="row" data-go="face">顔タイプのセルフチェック<i>›</i></button>
+      <button class="row ghost" data-go="result" id="homeResult" hidden>前の結果を見る<i>›</i></button>
+    </div>
+  </section>
+
+  <section class="scr" data-scr="light" hidden>
+    <header class="top"><button class="back" data-go="home">戻る</button><h2>明かりを整える</h2></header>
+    <ol class="steps">
+      <li>昼の窓に向いて座る。天井の黄色い明かりは消す</li>
+      <li>画面の夜の表示・ブルーライトを切る。画面は明るめに</li>
+      <li>化粧は薄めに、髪は耳にかける</li>
+      <li>白いタオルを首にかけると服の色が混ざりません</li>
+    </ol>
+    <button class="big" id="openCam">カメラを開く</button>
+    <p class="note" id="camErr" hidden></p>
+  </section>
+
+  <section class="scr mirror" data-scr="mirror" hidden>
+    <div class="stage">
+      <video id="cam" playsinline muted></video>
+      <canvas id="drape"></canvas>
+      <div class="lightbar" id="lightbar"></div>
+      <button class="close" id="closeCam" aria-label="閉じる">×</button>
+    </div>
+    <div class="panel">
+      <div class="progress"><span id="stepLabel">1 / 6</span><span id="stageLabel">黄みか青みか</span></div>
+      <p class="hint" id="hint"></p>
+      <div class="names"><span id="nameA"></span><span id="nameB"></span></div>
+      <div class="modes">
+        <button data-mode="split" class="on">半分ずつ</button>
+        <button data-mode="a">Aだけ</button>
+        <button data-mode="b">Bだけ</button>
+      </div>
+      <div class="pick">
+        <button data-pick="a">Aが明るく見える</button>
+        <button data-pick="none" class="soft">わからない</button>
+        <button data-pick="b">Bが明るく見える</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="scr" data-scr="result" hidden>
+    <header class="top"><button class="back" data-go="home">ホーム</button><h2>見比べの結果</h2></header>
+    <div id="resultBody"></div>
+  </section>
+
+  <section class="scr" data-scr="quiz" hidden>
+    <header class="top"><button class="back" data-go="home">戻る</button><h2 id="quizTitle"></h2></header>
+    <p class="qcount" id="qCount"></p>
+    <div class="qbar"><span id="qBar"></span></div>
+    <p class="qtext" id="qText"></p>
+    <p class="note" id="qHow"></p>
+    <div class="qopts" id="qOpts"></div>
+  </section>
+
+  <section class="scr" data-scr="unlock" hidden>
+    <header class="top"><button class="back" data-go="result">戻る</button><h2>すべての機能をひらく</h2></header>
+    <ul class="feat">
+      <li>似合う色16色と避けたい色6色の見本</li>
+      <li>人に見せられる結果のカード</li>
+      <li>骨格・顔タイプの服と髪のメモ</li>
+    </ul>
+    <button class="big" id="buy">買い切りでひらく</button>
+    <button class="link" id="restore">購入を戻す</button>
+    <p class="note" id="buyMsg"></p>
+    <p class="note">買い切りです。くり返しの支払いはありません。</p>
+  </section>
+
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
