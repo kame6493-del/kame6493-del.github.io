@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>アプリ版のご案内 - のし袋と封筒 なぞり書き</title><meta name="description" content="アプリ版のご案内">
+<meta name="robots" content="noindex"><link rel="canonical" href="https://yurustudio.github.io/noshi/apuri/"><link rel="icon" href="../tsukau/img/icon.png">
+<meta property="og:title" content="アプリ版のご案内"><meta property="og:description" content="アプリ版のご案内"><meta property="og:url" content="https://yurustudio.github.io/noshi/get/">
+<style>
+:root{--ink:#1f1f1f;--red:#c8372d;--rule:#d6d6d6;--grey:#5f5f5f;--wash:#f4f4f4}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);background:#fff;font:17px/1.8 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+a{color:var(--ink)}
+.mast{border-bottom:2px solid var(--ink);padding:12px 18px}
+.mast a{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;letter-spacing:.08em}
+.mast img{width:34px;height:34px;border-radius:8px;border:1px solid var(--rule)}
+.page{max-width:680px;margin:0 auto;padding:6px 18px 48px}
+.path{font-size:.85rem;color:var(--grey);margin:12px 0 4px}.path a{color:var(--grey)}
+h1{font-size:1.6rem;line-height:1.45;margin:10px 0 14px;letter-spacing:.04em}
+h2{font-size:1.15rem;margin:30px 0 10px;padding-bottom:4px;border-bottom:1px solid var(--ink)}
+.intro{font-size:1.05rem}
+dl.rule{display:grid;grid-template-columns:7em 1fr;margin:8px 0;border-top:1px solid var(--rule)}
+dl.rule dt,dl.rule dd{margin:0;padding:10px 4px;border-bottom:1px solid var(--rule)}
+dl.rule dt{color:var(--grey);font-size:.92rem}
+dl.rule dd b{font-size:1.25rem;letter-spacing:.1em}
+.why{background:var(--wash);border-left:4px solid var(--ink);padding:10px 14px;margin:12px 0;font-size:.95rem}
+.go{display:flex;justify-content:center;align-items:center;min-height:58px;margin:24px 0 6px;background:var(--red);color:#fff;text-decoration:none;font-weight:700;font-size:1.15rem;letter-spacing:.12em;border-radius:12px}
+.mourning .go{background:var(--ink)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.tiles a{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px;border:1.5px solid var(--rule);border-radius:12px;text-decoration:none;font-weight:700;font-size:.95rem;text-align:center}
+.tiles img{width:72px;height:72px}
+ul.plain{padding-left:1.2em}ul.plain li{margin:4px 0}
+.cite{margin-top:30px;padding-top:10px;border-top:1px solid var(--rule);font-size:.88rem;color:var(--grey)}
+.ribbon{display:block;margin:14px 0;padding:10px 14px;border:1.5px solid var(--ink);border-radius:10px;text-decoration:none;font-size:.92rem}
+.ribbon span{color:var(--red);font-weight:700}
+.end{border-top:2px solid var(--ink);padding:18px;text-align:center;font-size:.85rem;color:var(--grey)}
+</style></head><body>
+<div class="mast"><a href="../"><img src="../tsukau/img/icon.png" alt="">のし袋と封筒 なぞり書き</a></div>
+<main class="page"><h1>アプリ版のご案内</h1>
+<p>ブラウザ版では、外包みの表書きと名前をなぞれます。アプリ版では、ほかに次の物が使えます。一度の購入で、サブスクではありません。</p>
+<ul class="plain"><li>中袋の表(大字の金額)と裏(郵便番号・住所)</li><li>長形・角形の封筒の宛名と朱書き</li><li>連名(3人まで)と会社名</li><li>なぞる間、画面を明るいまま止めておく</li></ul>
+<div id="stores"><p>Android 版はいま、テストの形で配っています。入るには2つの手続きがあります。</p>
+<ol class="plain"><li>テスターの Google グループに入る: <a href="https://groups.google.com/g/AndroidClosedJP" target="_blank" rel="noopener">グループを開く</a></li>
+<li>テストに参加して、Google Play から入れる: <a href="https://play.google.com/apps/testing/jp.noshi.nazori" target="_blank" rel="noopener">参加のページを開く</a></li></ol>
+<p>グループに入る時は、スマホの Google Play と同じ Google アカウントを使ってください。</p></div>
+<a class="go" href="../tsukau/">ブラウザ版で始める</a>
+</main>
+<script type="module">
+import '../tsukau/scripts/config.js';
+(function(){var a=((window.NOSHI_CONFIG||{}).apps)||{},s='';
+if(a.android)s+='<a class="go" href="'+a.android+'">Google Play で見る</a>';
+if(a.ios)s+='<a class="go" href="'+a.ios+'">App Store で見る</a>';
+if(s)document.getElementById('stores').innerHTML=s;})();
+</script><div class="end"><p>名前や住所は、使っている端末の中だけに置きます。外へは送りません。</p>
+<p><a href="../policy/">プライバシーポリシー</a> ・ YURU Studio</p></div></body></html>
