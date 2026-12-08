@@ -78,9 +78,11 @@ function vIntro() {
     <div class="checks">${st.checks.map(c => `<div>${I.checkCircle}<span>${c}</span></div>`).join('')}</div>
     <div class="lock">${I.lock}<span>写真もデータも、この端末の中だけに保存します(外へ送信しません)</span></div>
     <div class="spacer"></div>
+    <div class="intro-foot">
     <div class="dots">${INTRO.map((_, i) => `<i class="${i === S.introStep ? 'on' : ''}"></i>`).join('')}</div>
     ${S.introStep === 1 ? `<div class="introbtns"><button class="btn sub" data-act="intro-prev">${I.back} 戻る</button><button class="btn" data-act="intro-next">次へ ${I.chev}</button></div>` : `<button class="btn" data-act="intro-next">${S.introStep < 2 ? '次へ' : 'はじめる'} ${I.chev}</button>`}
     ${S.introStep < 2 ? '<button class="link" data-act="intro-skip">とばす</button>' : ''}
+    </div>
   </div>`;
 }
 
@@ -610,8 +612,8 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, ds = b.dataset;
   if (a === 'close') return closeSheet();
-  if (a === 'intro-next') { if (S.introStep < 2) { S.introStep++; render(); } else { D.seenIntro = true; persist(); go('home'); } return; }
-  if (a === 'intro-prev') { S.introStep = Math.max(0, S.introStep - 1); return render(); }
+  if (a === 'intro-next') { if (S.introStep < 2) { S.introStep++; render(); window.scrollTo(0, 0); } else { D.seenIntro = true; persist(); go('home'); } return; }
+  if (a === 'intro-prev') { S.introStep = Math.max(0, S.introStep - 1); render(); window.scrollTo(0, 0); return; }
   if (a === 'intro-skip') { D.seenIntro = true; persist(); return go('home'); }
   if (a === 'go') { if (ds.to === 'buy') S.buyReason = ''; S.back = S.route; return go(ds.to); }
   if (a === 'back') { if (S.route === 'review' && !S.edit) return go('camera'); S.edit = null; return go(ds.to || 'home'); }

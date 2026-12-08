@@ -280,3 +280,22 @@ button { cursor: pointer; }
 .split-row svg.chev { width: 20px; height: 20px; flex: none; color: var(--sub); margin-left: -4px; }
 .cmp-col b { white-space: nowrap; }
 @media (max-width: 400px) { .cmp-col { padding: 12px 6px; } .cmp-col b { font-size: 1.35rem; } .cmp-col b small { font-size: .8rem; } }
+
+/* 12/8 小さい画面・高さの低い端末(Pixel 3a XL など、下のナビゲーションバーあり)で下のボタンが切れないように */
+.intro { min-height: 100vh; min-height: 100dvh; padding-bottom: 0; }
+.intro .art { max-height: 30vh; max-height: 30dvh; width: auto; max-width: 100%; }
+.intro-foot { position: sticky; bottom: 0; width: calc(100% + 36px); margin: 0 -18px; padding: 10px 18px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(255,255,255,0), #fff 14px); display: flex; flex-direction: column; align-items: center; gap: 10px; z-index: 2; }
+.intro-foot .btn, .intro-foot .introbtns { width: 100%; }
+.intro-foot .link { padding: 2px 6px; }
+@media (max-height: 760px) {
+  .intro { gap: 10px; padding-top: calc(14px + env(safe-area-inset-top)); }
+  .intro .logo img { width: 52px; height: 52px; }
+  .intro .logo { font-size: 1.25rem; }
+  .intro h2 { font-size: 1.4rem; }
+  .checks { padding: 8px 12px; gap: 4px; }
+  .checks div { font-size: 1rem; }
+  .checks svg { width: 24px; height: 24px; }
+  .lock { font-size: .85rem; }
+}
+.body.with-nav { padding-bottom: calc(72px + 2.6rem + env(safe-area-inset-bottom)); }
+.nav button span { white-space: nowrap; }
