@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マイナポータルの医療費と、自費・交通費の領収書を合わせる|医療費控除 領収書まとめ</title>
+<meta name="description" content="マイナポータルの医療費通知情報に入らない自費の診療・通院の交通費・ドラッグストアの薬を、領収書から足して合計する。明細書の書き方と、二重に数えない注意。">
+<link rel="canonical" href="https://yurustudio.github.io/iryouhi/mynaportal/"><link rel="icon" href="../img/icon.png">
+<meta property="og:type" content="article"><meta property="og:title" content="マイナポータルの医療費と、自費・交通費の領収書を合わせる"><meta property="og:description" content="マイナポータルの医療費通知情報に入らない自費の診療・通院の交通費・ドラッグストアの薬を、領収書から足して合計する。明細書の書き方と、二重に数えない注意。"><meta property="og:url" content="https://yurustudio.github.io/iryouhi/mynaportal/">
+<style>
+:root{--m:#0E7A76;--md:#0A5F5C;--p:#E3F2F1;--l:#C4D9D8;--t:#1E2B30;--s:#566A6C}
+*{box-sizing:border-box}body{margin:0;color:var(--t);background:#fff;font-family:"Noto Sans JP","Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif;line-height:1.75;font-size:17px}
+a{color:var(--m)}
+.top{background:var(--m);color:#fff;padding:10px 16px}.top a{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px;font-weight:800;line-height:1.25;font-size:1.15rem}
+.top img{width:40px;height:40px;border-radius:9px;background:#fff}
+.wrap{max-width:720px;margin:0 auto;padding:10px 16px 40px}
+.crumb{font-size:.88rem;color:var(--s);margin:6px 0 10px}.crumb a{color:var(--s)}
+h1{font-size:1.7rem;line-height:1.4;border-left:6px solid var(--m);padding-left:12px;margin:8px 0 12px}
+h2{font-size:1.2rem;background:var(--p);border-radius:10px;padding:8px 12px;margin:28px 0 12px}
+.lead{font-size:1.05rem}
+.hero{display:block;width:100%;max-width:520px;margin:12px auto;background:var(--p);border-radius:16px}
+ol.steps{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;counter-reset:s}
+ol.steps li{counter-increment:s;border:1.5px solid var(--l);border-radius:14px;padding:12px 14px 12px 56px;position:relative}
+ol.steps li::before{content:counter(s);position:absolute;left:12px;top:12px;width:32px;height:32px;border-radius:50%;background:var(--m);color:#fff;display:grid;place-items:center;font-weight:800}
+ul.facts{padding-left:1.2em}ul.facts li{margin:4px 0}
+table{width:100%;border-collapse:separate;border-spacing:0;border:1.5px solid var(--l);border-radius:14px;overflow:hidden;margin:8px 0}
+th{background:var(--m);color:#fff;padding:8px;text-align:center}
+td{padding:12px;border-top:1px solid var(--l);vertical-align:top}td:first-child{font-weight:800;width:40%;border-right:1px solid var(--l)}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--p);border-radius:12px;padding:12px 14px;margin:14px 0}
+.note svg{flex:none;width:26px;height:26px;color:var(--m)}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--m);color:#fff!important;text-decoration:none;font-weight:800;font-size:1.25rem;border-radius:14px;min-height:62px;margin:20px 0 8px}
+.cta:hover{background:var(--md)}
+.sub{color:var(--s);font-size:.92rem;display:flex;gap:8px;align-items:center}
+.src{border-top:1px solid var(--l);margin-top:28px;padding-top:12px}.src b{display:block}
+.src ul{list-style:none;padding:0;margin:6px 0}.src li{margin:6px 0}.src li::before{content:"↗ ";color:var(--m)}
+.src p{color:var(--s);font-size:.9rem;margin:4px 0}
+.others a{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--l);border-radius:12px;padding:12px 14px;margin:8px 0;text-decoration:none;color:var(--t);font-weight:700}
+.others a::after{content:"›";font-size:1.5rem;color:var(--m)}
+.cards a{display:block;border:1.5px solid var(--l);border-radius:14px;padding:12px 14px;margin:8px 0;text-decoration:none;color:var(--t)}.cards b{display:block;font-size:1.1rem}.cards span{color:var(--s);font-size:.92rem}
+.appband{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 6px;padding:10px 14px;border:1.5px solid var(--l);border-radius:12px;background:var(--p);color:var(--t);text-decoration:none;font-size:.88rem;line-height:1.55}
+.appband b{display:inline-block;margin-right:8px;padding:0 8px;border-radius:6px;background:var(--m);color:#fff;font-size:.75rem;line-height:1.8;vertical-align:1px}
+.appband em{font-style:normal;color:var(--m);font-weight:700;white-space:nowrap;font-size:.82rem}
+.cta.ghost{background:#fff;color:var(--m)!important;border:2px solid var(--m);font-size:1.05rem;min-height:52px}
+.ga-art{display:block;width:40%;max-width:180px;margin:4px auto 8px}
+.foot{background:#F2F8F8;color:var(--s);font-size:.88rem;padding:18px 16px;text-align:center}
+</style></head>
+<body><header class="top"><a href="../"><img src="../img/icon.png" alt=""><span>医療費控除<br>領収書まとめ</span></a></header>
+<main class="wrap"><div class="crumb"><a href="../">ホーム</a> › 使い方ガイド</div>
+<h1>マイナポータルの医療費と、自費・交通費の領収書を合わせる</h1>
+<p class="lead">マイナポータルの「医療費通知情報」には、保険の診療・調剤で窓口で払った分がまとまっています。確定申告書等作成コーナーでは、マイナポータル連携でこの分を自動で入れられます(国税庁)。ただし、入らない費用もあります。</p><a class="appband" href="../get/"><span><b>アプリ版</b>家族の分・件数の制限なし・集計フォーム(Excel)の書き出し</span><em>くわしく ›</em></a>
+<h2>医療費通知情報に入らない物</h2><p>マイナポータルのよくある質問では、次のような費用は医療費通知情報に含まれないとされています。これらは領収書から足す必要があります。</p><ul class="facts"><li>ドラッグストアで買った薬</li><li>自由診療や差額ベッド代など、保険適用外の費用</li><li>はり・きゅう、あんま・マッサージ・指圧の施術費用</li><li>整骨院・接骨院の柔道整復療養費</li><li>立て替え払いをした時の療養費(コルセットなど)</li></ul><p>通院の交通費も、病院の窓口で払う物ではないので、医療費通知情報には入りません。</p><h2>明細書ではどう分かれるか</h2><table><tr><th>項目</th><th>国税庁のページの記載(要約)</th></tr><tr><td>1 医療費通知に記載された事項</td><td>マイナポータルの医療費通知情報など。その年中に実際に支払った額と、補てんされる金額を書く</td></tr><tr><td>2 医療費(上記1以外)の明細</td><td>領収書の分。人・病院ごとにまとめて書ける(医療費集計フォームもこちら)</td></tr><tr><td>医療費の合計</td><td>1 と 2 を足して、控除額を計算する</td></tr></table><p>医療費通知には、前の年に払った分が載っている場合があると、明細書の様式に注意書きがあります。</p><h2>二重に数えないために</h2><p>マイナポータルに入っている支払いの領収書を、2 の明細にも入れると、同じ医療費を2回数えてしまいます。領収書から入れるのは、マイナポータルに無い物だけにします。</p><h2>アプリでは</h2><ul class="facts"><li>一覧の「マイナポータルの分を足す」に、医療費通知情報の年間の合計(または病院ごとの額)を入れる</li><li>アプリの領収書の分(マイナポータルに無い物)と、2つの合計が出る</li><li>病院ごとに入れると、名前・月・金額が近い記録に「重なり?」の印が出る</li><li>マイナポータルの画面のスクリーンショットから、金額の候補を読める(端末の中で読む。必ず画面と見比べる)</li><li>マイナポータルのデータのファイル(XML)を読み込む機能はありません</li></ul><div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="currentColor"/></svg><span>医療費通知情報の1年分は、例年2月9日ごろにまとめて取れるようになります(マイナポータルのよくある質問)。</span></div>
+<div class="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".8" fill="currentColor"/></svg><span>個別の判断は、国税庁の案内を確かめるか、税務署に相談してください。このページは国税庁のページの内容を短くまとめた物です。</span></div>
+<a class="cta" href="../app/">この画面で始める ›</a>
+<p class="sub"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10.5" rx="1"/><path d="M2.5 19h19"/></svg>申告は国税庁の確定申告書等作成コーナーで行います。</p>
+<section class="src"><b>出典</b><ul><li><a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/1119.htm" target="_blank" rel="noopener">タックスアンサー No.1119 医療費控除に関する手続について</a></li><li><a href="https://www.nta.go.jp/taxes/shiraberu/shinkoku/yoshiki/04/pdf/ref1.pdf" target="_blank" rel="noopener">国税庁 医療費控除の明細書【内訳書】(様式)</a></li><li><a href="https://www.nta.go.jp/taxes/shiraberu/shinkoku/tokushu/keisubetsu/pdf/0025009-005.pdf" target="_blank" rel="noopener">国税庁 医療費控除のマイナポータル連携について(PDF)</a></li><li><a href="https://faq.myna.go.jp/faq/show/4921" target="_blank" rel="noopener">マイナポータル よくある質問「医療費通知情報に含まれない費用は」(デジタル庁)</a></li><li><a href="https://faq.myna.go.jp/faq/show/4914" target="_blank" rel="noopener">マイナポータル よくある質問「医療費通知情報の更新日について」(デジタル庁)</a></li></ul><p>確認日: 2026年12月8日。制度や様式は変わることがあります。このページの文は、国税庁ホームページなどの内容を要約・加工して作成しています。</p></section>
+<nav class="others"><h2>関連する案内</h2><a href="../meisai/">医療費控除の明細書をスマホで作る手順</a><a href="../koutsuuhi/">通院の交通費の数え方(医療費控除)</a><a href="../shihanyaku/">市販薬は医療費控除にどこまで入るか</a><a href="../kazoku/">家族の医療費をまとめて医療費控除にする</a><a href="../nakushita/">医療費の領収書をなくした時に見る所</a><a href="../selfmedication/">医療費控除とセルフメディケーション税制、どちらが多いかの目安</a><a href="../form/">医療費集計フォームの列と入れ方</a></nav>
+</main><footer class="foot"><p>領収書の写真も記録も、端末の中だけに置きます。外へは送りません。広告は出ません。</p><p>このサイトとアプリは国税庁とは関係ありません。医療費控除の対象かどうかは判断しません。</p><p><a href="../privacy.html">プライバシーポリシー</a> ・ YURU Studio</p></footer></body></html>

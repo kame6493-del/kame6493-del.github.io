@@ -13,6 +13,8 @@ export function defaultData() {
     hospitals: [], // { id, name, fare, transportName, personIds }
     records: [],   // { id, kind:'receipt'|'transport'|'manual', personId, date, payee, cats, amount, hoten, photoId, createdAt }
     threshold: { mode: 'fixed', income: 0 },
+    myna: {},      // { [年]: { mode:'total'|'each', total, entries:[{ id, personId, payee, month, amount }], hoten } } マイナポータル(医療費通知情報)の分
+    selfMed: {},   // { [年]: { extra, hoten, torikumi } } セルフメディケーション税制の目安
     fontScale: 1,
     seenIntro: false,
   };

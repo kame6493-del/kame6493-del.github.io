@@ -91,7 +91,14 @@ export function guessCats(payee) {
   return { shinryo: true };
 }
 
+// セルフメディケーション税制の対象の印の説明がレシートにあるか(例「★印はセルフメディケーション税制対象商品」)。
+// 国税庁 No.1129: 対象の商品は購入の際の領収書等に対象である旨が表示される。どの品が対象かはレシートの印で人が確かめる。
+export function hasSelfMedMark(text) {
+  const t = String(text || '').replace(/[\s　]+/g, '');
+  return /セルフメディ|ｾﾙﾌﾒﾃﾞｨ|セルフメデイ|控除対象/.test(t);
+}
+
 export function parseReceipt(text, { year, knownPayees = [] } = {}) {
   const amounts = findAmounts(text), dates = findDates(text, year), payees = findPayees(text, knownPayees);
-  return { amounts, dates, payees, amount: amounts[0] ? amounts[0].value : null, date: dates[0] || null, payee: payees[0] || '', cats: guessCats(payees[0] || '') };
+  return { amounts, dates, payees, amount: amounts[0] ? amounts[0].value : null, date: dates[0] || null, payee: payees[0] || '', cats: guessCats(payees[0] || ''), selfMedMark: hasSelfMedMark(text) };
 }
