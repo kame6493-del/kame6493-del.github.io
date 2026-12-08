@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>退職の手続きとお金</title>
+<meta name="description" content="退職日を入れると、退職届・有給・健康保険・年金・住民税・ハローワークのやることを期限つきで一覧にします。失業保険の目安の計算、退職届のなぞり書き用の印刷も。データは端末の外へ送りません。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' data: blob:">
+<meta name="theme-color" content="#1E88E5">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="img/icon.png">
+</head>
+<body>
+<header class="top"><h1 id="title">やること</h1></header>
+<main id="view"></main>
+<nav class="tabs" id="tabs">
+  <button data-tab="todo" class="on">やること</button>
+  <button data-tab="letter">退職届</button>
+  <button data-tab="money">お金の目安</button>
+  <button data-tab="settings">設定</button>
+</nav>
+<script src="js/config.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

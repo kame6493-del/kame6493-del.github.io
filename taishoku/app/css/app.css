@@ -1,0 +1,89 @@
+/* 色は ChatGPT の画面案 notes/ui_chatgpt/taishoku_ui_01.png から(12/8)。部品の形はこれから案に寄せる */
+:root {
+  --sky: #1E88E5; --sky-d: #1565C0; --sky-l: #E3F0FC; --leaf: #2EBC6B; --leaf-l: #E4F7EC;
+  --ink: #1F2D3A; --sub: #5b6b80; --line: #E5EEF8; --warn: #FF8A00; --bg: #F2F8FF;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif; color: var(--ink); background: var(--bg); font-size: 16px; line-height: 1.6; }
+.top { position: sticky; top: 0; z-index: 2; background: var(--sky); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+.top h1 { margin: 0; font-size: 18px; font-weight: 600; }
+main { max-width: 640px; margin: 0 auto; padding: 12px 14px 96px; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { flex: 1; border: 0; background: none; padding: 12px 0; font-size: 13px; color: var(--sub); }
+.tabs button.on { color: var(--sky); font-weight: 700; }
+h2 { font-size: 15px; margin: 20px 0 6px; color: var(--sky-d); }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 8px 0; }
+.card.done { opacity: .55; }
+.card .due { font-size: 13px; color: var(--sky); }
+.card .left { float: right; font-size: 13px; color: var(--sub); }
+.card .left.soon { color: var(--warn); font-weight: 600; }
+.card .ttl { font-weight: 600; }
+.card .body { font-size: 14px; color: var(--sub); margin-top: 4px; }
+.card details summary { cursor: pointer; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+label.f { display: block; margin: 10px 0 2px; font-size: 14px; color: var(--sub); }
+input, select { font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); max-width: 100%; }
+input[type=number] { width: 9em; }
+button.p { background: var(--sky); color: #fff; border: 0; border-radius: 10px; padding: 12px 16px; font-size: 16px; font-weight: 600; }
+button.s { background: #fff; color: var(--sky); border: 1px solid var(--sky); border-radius: 10px; padding: 10px 14px; font-size: 15px; }
+button.chk { border: 2px solid var(--line); background: #fff; width: 28px; height: 28px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.card.done button.chk { background: var(--leaf); border-color: var(--leaf); }
+.notice { background: var(--sky-l); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 8px 0; }
+.notice.strong { background: #fff4e6; border: 1px solid #f3d3a8; }
+.big { font-size: 26px; font-weight: 700; color: var(--sky-d); }
+.muted { color: var(--sub); font-size: 13px; }
+a { color: var(--sky-d); }
+.lock { font-size: 13px; color: var(--sub); border: 1px dashed var(--line); border-radius: 10px; padding: 10px; margin: 8px 0; background: #fff; }
+.seg { display: inline-flex; border: 1px solid var(--sky); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; background: #fff; color: var(--sky); padding: 8px 14px; font-size: 15px; }
+.seg button.on { background: var(--sky); color: #fff; }
+canvas.preview { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.cmp td, table.cmp th { border-bottom: 1px solid var(--line); padding: 8px 4px; text-align: left; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; font-size: 13px; }
+.cal .h { color: var(--sub); font-size: 12px; }
+.cal .d { padding: 6px 0; border-radius: 6px; background: #fff; border: 1px solid var(--line); }
+.cal .d.sun, .cal .d.hol { color: #c0392b; }
+.cal .d.paid { background: var(--leaf-l); border-color: var(--leaf); }
+.cal .d.work { background: var(--sky); color: #fff; }
+.cal .d.handover { background: var(--sky-l); }
+.cal .d.retire { outline: 2px solid var(--warn); }
+.legend span { display: inline-block; margin-right: 10px; font-size: 12px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 3px; }
+
+/* ---- ChatGPT の画面案に寄せた部品(12/8) ---- */
+.hero { margin: -12px -14px 8px; }
+.hero img { width: 100%; display: block; }
+.q { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 10px 0; }
+.q .n { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--sky); color: #fff; font-weight: 700; align-items: center; justify-content: center; margin-right: 8px; font-size: 14px; }
+.q .qt { font-weight: 700; font-size: 17px; }
+.q input, .q select { width: 100%; margin-top: 8px; }
+.lockline { background: var(--sky-l); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+button.p.wide { width: 100%; border-radius: 28px; padding: 14px; font-size: 17px; }
+.datecard { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 17px; }
+.band { background: #D6E9FB; color: var(--sky-d); font-weight: 700; border-radius: 8px; padding: 6px 12px; margin: 18px 0 6px; font-size: 15px; }
+.task { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 6px 0; display: flex; gap: 10px; align-items: flex-start; }
+.task .box { flex: none; width: 26px; height: 26px; border: 2px solid #9fb3c8; border-radius: 6px; background: #fff; margin-top: 2px; }
+.task.done .box { background: var(--leaf); border-color: var(--leaf); position: relative; }
+.task.done .box::after { content: ''; position: absolute; left: 7px; top: 2px; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.task.done .main { opacity: .55; }
+.task .main { flex: 1; min-width: 0; }
+.task .d { font-weight: 700; }
+.task .pill { flex: none; border: 1.5px solid var(--warn); color: var(--warn); border-radius: 8px; padding: 1px 8px; font-size: 13px; font-weight: 700; background: #FFF6EA; }
+.task .pill.over { border-color: #c0392b; color: #c0392b; background: #fdeeee; }
+.task .pill.calm { border-color: var(--line); color: var(--sub); background: #fff; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.tile { border-radius: 14px; padding: 10px 6px; text-align: center; font-weight: 700; font-size: 14px; border: 1.5px solid; }
+.tile.a { background: #E3F0FC; border-color: #90C2F2; color: var(--sky-d); }
+.tile.b { background: #E4F7EC; border-color: #9ADBB5; color: #1E8A4C; }
+.tile.c { background: #EEF3FF; border-color: #A9BCEB; color: #3352A8; }
+.tile small { display: block; font-weight: 400; color: var(--sub); margin-top: 4px; }
+.list { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.list > div { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.list > div:last-child { border-bottom: 0; }
+.list .lt { font-weight: 700; }
+.buy li { padding: 10px 0; border-bottom: 1px solid var(--line); list-style: none; }
+.buy li::before { content: '✓ '; color: var(--leaf); font-weight: 700; }
+.buy { padding: 0; margin: 0; }
+.goodline { background: var(--leaf-l); border-radius: 12px; padding: 10px 14px; font-weight: 700; color: #1E8A4C; margin: 12px 0; }
+.lock button { margin-top: 6px; }
