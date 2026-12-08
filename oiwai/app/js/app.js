@@ -263,7 +263,7 @@ function viewTicket() {
   const st = ticket.status;
   let buy = '';
   if (paid()) buy = '<p class="ok">お持ちです。すべての機能が使えます。</p>';
-  else if (st === 'browser') buy = `<p>ブラウザ版では購入できません。Android のアプリで使えます。</p><p><a class="btn" href="${CONF.play}" target="_blank" rel="noopener">Google Play で見る</a></p>`;
+  else if (st === 'browser') buy = `<p>ブラウザ版では購入できません。Android のアプリで使えます。</p><p><a class="btn" href="../get/">Android アプリの入れ方</a></p>`;
   else if (st === 'nokey') buy = '<p>準備中です。もうしばらくお待ちください。</p>';
   else buy = `<button class="btn wide" id="t-buy" ${st !== 'ready' || ticket.busy ? 'disabled' : ''}>${ticket.label ? ticket.label + 'で' : ''}購入する(買い切り)</button>`;
   return `<button class="back" data-back>← もどる</button>
