@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>のし袋と封筒 なぞり書き</title>
+<link rel="stylesheet" href="styles/app.css">
+</head>
+<body>
+<header class="bar">
+  <button type="button" id="back" class="bar-back" aria-label="戻る" hidden>←</button>
+  <span class="bar-title">のし袋と封筒 なぞり書き</span>
+  <button type="button" id="menuBtn" class="bar-menu" aria-label="その他">⋮</button>
+</header>
+<main>
+  <!-- はじめ: 用途を選ぶ -->
+  <section data-screen="home">
+    <h1 class="big">何のために包みますか</h1>
+    <div id="occasions" class="occ-grid"></div>
+    <div class="home-links">
+      <button type="button" id="calibBtn" class="text-link">物差しを合わせる <span aria-hidden="true">›</span></button>
+      <button type="button" id="sobaBtn" class="text-link">包む額の目安 <span aria-hidden="true">›</span></button>
+    </div>
+  </section>
+
+  <!-- 決まりと入力 -->
+  <section data-screen="input" hidden>
+    <div id="faithBox" class="seg" role="radiogroup" aria-label="宗派" hidden></div>
+    <div id="ruleCard" class="rule"></div>
+
+    <div id="soba" class="soba" hidden>
+      <label class="row-select"><select id="sobaRel"></select></label>
+      <label class="row-select"><select id="sobaAge"></select></label>
+      <div id="sobaOut" class="soba-band"></div>
+    </div>
+
+    <div class="form">
+      <label class="field only-bag"><span>名前</span><input id="name1" autocomplete="off"></label>
+      <label class="field only-bag paid-row"><span>2人目</span><input id="name2" class="paid-only" autocomplete="off" placeholder="すべて使える版"></label>
+      <label class="field only-bag paid-row"><span>3人目</span><input id="name3" class="paid-only" autocomplete="off" placeholder="すべて使える版"></label>
+      <label class="field only-bag paid-row"><span>会社名</span><input id="company" class="paid-only" autocomplete="off" placeholder="すべて使える版"></label>
+      <label class="field only-bag"><span>金額</span><input id="amount" inputmode="numeric" autocomplete="off" placeholder="円"></label>
+      <label class="field only-env"><span>宛名</span><input id="to" autocomplete="off"></label>
+      <label class="field only-env"><span>敬称</span><select id="honorific"><option>様</option><option>御中</option><option value="">なし</option></select></label>
+      <label class="field"><span>郵便番号</span><input id="postal" inputmode="numeric" autocomplete="off"></label>
+      <label class="field"><span>住所</span><input id="address" autocomplete="off"></label>
+      <label class="field only-env"><span>朱書き</span><input id="note" value="履歴書在中" autocomplete="off"></label>
+      <label class="field only-env"><span>封筒</span><select id="envKind"><option value="naga3">長形3号</option><option value="naga4">長形4号</option><option value="kaku2">角形2号</option></select></label>
+      <label class="field"><span>番地</span><select id="addrStyle"><option value="choume">一丁目二番三号</option><option value="bar">一ー二ー三</option></select></label>
+    </div>
+    <button type="button" id="toPreview" class="primary">見本を見る</button>
+  </section>
+
+  <!-- 見本 -->
+  <section data-screen="preview" hidden>
+    <div id="tabs" class="seg">
+      <button type="button" data-tab="outer" class="only-bag">外包み</button>
+      <button type="button" data-tab="nakaF" class="only-bag">中袋の表</button>
+      <button type="button" data-tab="nakaB" class="only-bag">中袋の裏</button>
+      <button type="button" data-tab="envelope" class="only-env">表</button>
+    </div>
+    <div id="preview" class="preview"></div>
+    <div id="paywall" class="paywall" hidden></div>
+    <button type="button" id="traceBtn" class="primary">なぞる</button>
+    <div class="size-row only-bag"><span>袋の大きさ</span><input id="bagW" inputmode="numeric" aria-label="横(mm)"> × <input id="bagH" inputmode="numeric" aria-label="縦(mm)"> mm</div>
+    <p class="small center">袋が厚くて透けない時は、袋を開いて中にスマホを入れると見えやすくなります。</p>
+  </section>
+
+  <!-- 包む額の目安 -->
+  <section data-screen="soba" hidden>
+    <div id="sobaTabs" class="seg">
+      <button type="button" data-k="koden">香典</button>
+      <button type="button" data-k="wedding">結婚</button>
+      <button type="button" data-k="otoshidama">お年玉</button>
+    </div>
+    <div id="sobaTable" class="soba-table"></div>
+  </section>
+</main>
+
+<div id="calib" class="calib" hidden>
+  <p class="calib-lead">手持ちのカードを枠に当てて、<br>横幅を合わせてください</p>
+  <div class="calib-stage"><div class="card"><i></i><i></i><i></i><i></i></div></div>
+  <p class="small center">キャッシュカード・ポイントカード・免許証は、どれも同じ大きさです。</p>
+  <div class="calib-row"><button type="button" data-a="minus" class="round">−</button><input type="range" min="100" max="1200" step="0.5" aria-label="大きさ"><button type="button" data-a="plus" class="round">+</button></div>
+  <button type="button" data-a="save" class="primary">合った</button>
+  <button type="button" data-a="cancel" class="text-link center-block">やめる</button>
+  <div class="ruler-box"><div id="ruler"></div><p id="rulerNote" class="small"></p></div>
+</div>
+
+<script type="module" src="scripts/config.js"></script>
+<script type="module" src="scripts/main.js"></script>
+</body>
+</html>
