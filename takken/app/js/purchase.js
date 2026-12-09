@@ -1,7 +1,7 @@
 // 完全版(買い切り・非消耗型)の購入。はじめての会計係の purchase.js を元に、年額のサブスクを買い切り1つに替えた。
-// 商品 takken_full / 権利 full / 売り場 default。アプリ版は RevenueCat(Capacitor のプラグイン)、ブラウザ版は購入できない。
+// 商品 takken_full / 権利 takken_full / 売り場 default。アプリ版は RevenueCat(Capacitor のプラグイン)、ブラウザ版は購入できない。
 // 値段はストアの商品から読む(画面に数字を書き込まない)。
-export const ENTITLEMENT = 'full';
+export const ENTITLEMENT = 'takken_full';
 export const PRODUCT = 'takken_full';
 const LS_KEY = 'takken.owned';
 

@@ -24,7 +24,7 @@ ROOT = str(S.ROOT)
 MARK_HEAD = re.compile(r"\n?<!--seo-kit-->.*?<!--/seo-kit-->", re.S)
 MARK_BAND = re.compile(r"<!--yr-rel-->.*?<!--/yr-rel-->", re.S)
 NOINDEX_PAGES = re.compile(r"^/[^/]+/get/$|^/noshi/apuri/$")
-APP_SCREENS = {"/iryouhi/app/", "/shoumei/app/", "/taishoku/app/", "/oiwai/app/", "/nunoate/app/", "/kaikei/app/", "/mayu/app/", "/noshi/tsukau/"}
+APP_SCREENS = {"/iryouhi/app/", "/shoumei/app/", "/taishoku/app/", "/oiwai/app/", "/nunoate/app/", "/kaikei/app/", "/mayu/app/", "/takken/app/", "/noshi/tsukau/"}
 
 
 def text_of(h):

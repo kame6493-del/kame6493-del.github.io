@@ -17,6 +17,7 @@ ROOT = str(S.ROOT)
 
 STUDY = [
     ("ニガテ帳", "/exam/", "/img/shots/i-nigatecho.webp", "介護福祉士・看護師・社会福祉士などの国家試験の過去問と、まちがえた問題の苦手ノート"),
+    ("宅建 一問一答 条文つき", "/takken/", "/img/shots/i-takken.webp", "宅建業法と民法の一問一答を、根拠の条文と基準日を見ながら解く"),
     ("パスダン", "/pasudan/", "/img/shots/i-pasudan.webp", "IT パスポートの過去問を、解説を読みながら解く"),
     ("こぶんめくり", "/kobun/", "/img/shots/i-kobunmekuri.webp", "古文単語601語を、カードをめくって覚える"),
 ]

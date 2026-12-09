@@ -9,6 +9,7 @@
     "nunoate": {"name": "布あてパーソナルカラー", "path": "/nunoate/", "icon": "/img/shots/i-nunoate.webp", "og": "/nunoate/img/hero.webp", "line": "顔の下に色の布を当てて、似合う色を自分で見比べる", "group": "life"},
     "kaikei": {"name": "はじめての会計係", "path": "/kaikei/", "icon": "/img/shots/i-kaikei.webp", "og": "/kaikei/img/icon.png", "line": "PTA・子ども会の会計の帳簿と決算報告書、次の会計さんへの引き継ぎ", "group": "life"},
     "mayu": {"name": "眉毛ガイドの鏡", "path": "/mayu/", "icon": "/img/shots/i-mayu.webp", "og": "/mayu/img/icon.png", "line": "カメラの鏡に眉の型を重ねて、はみ出した毛だけを色で見る", "group": "life"},
+    "takken": {"name": "宅建 一問一答 条文つき", "path": "/takken/", "icon": "/img/shots/i-takken.webp", "og": "/takken/app/img/icon.png", "line": "宅建業法と民法の一問一答。1問ごとに根拠の条文と基準日", "group": "study"},
     "tojimari": {"name": "トジマリ", "path": "/tojimari/", "icon": "/img/shots/i-tojimari.webp", "og": "/tojimari/img/start.jpg", "line": "スマホとお金の戸締まり(画面ロック・2段階認証など)を1つずつ点検する", "group": "life", "link": "点検の手順(Android)"}
   },
   "rules": [
@@ -30,6 +31,8 @@
     {"from": ["/noshi/kaki/shussan/"],
      "to": [{"app": "oiwai", "path": "/oiwai/", "text": "お宮参り・お食い初め・七五三の日取りと六曜"}]},
     {"from": ["/shoumei/resume/"],
-     "to": [{"app": "taishoku", "path": "/taishoku/", "text": "退職の日から、保険・年金・税金のやることを順に"}]}
+     "to": [{"app": "taishoku", "path": "/taishoku/", "text": "退職の日から、保険・年金・税金のやることを順に"}]},
+    {"from": ["/takken/.*"], "to": [{"app": "shoumei", "path": "/shoumei/exam/", "text": "宅建試験の申込みの写真を家で撮って、規格の大きさでコンビニ印刷"}]},
+    {"from": ["/shoumei/exam/"], "to": [{"app": "takken", "path": "/takken/", "text": "宅建業法と民法の一問一答。1問ごとに根拠の条文つき"}]}
   ]
 }
