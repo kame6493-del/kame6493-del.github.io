@@ -73,7 +73,7 @@ def app_cta(name, state, key=""):
     if state == "rinsho_live":
         txt = "「ニガテ帳 臨床検査技師」(iPhone)で、臨床検査技師の過去問を解けます。"
     elif state == "multi_live":
-        txt = f"「ニガテ帳」(iPhone)で、{name}の過去問を解けます。"
+        txt = f"「ニガテ帳」(iPhone・Android)で、{name}の過去問を解けます。"
     else:
         txt = f"{name}は「ニガテ帳」(iPhone)の次のアップデートで追加する予定です。"
     ios = B.store_urls(key)[0]

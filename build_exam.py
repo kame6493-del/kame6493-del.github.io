@@ -50,7 +50,7 @@ def store_urls(key):
 AS_BADGE = '<img src="/img/appstore-badge-ja.svg" alt="App Store からダウンロード" width="120" height="44" loading="lazy">'
 AS_TM = ('<p class="as-tm">Apple、Apple のロゴは、米国およびその他の国や地域で登録された Apple Inc. の商標です。'
          'App Store は Apple Inc. のサービスマークです。</p>')
-IOS_LEAD = "この試験の過去問を、間違えた問題だけ残して解ける iPhone アプリ"
+IOS_LEAD = "この試験の過去問を、間違えた問題だけ残して解ける iPhone・Android アプリ"
 
 
 def as_badge(url):
@@ -189,7 +189,7 @@ EXAMS = [
             ("合格点は何点ですか?",
              "毎回、総得点の60%程度を基準に、問題の難易度で補正して決まります。第38回は125点中64点以上で、さらに11の科目群すべてで得点があることが条件でした。第35回から第38回の合格点は64点から75点の間です。"),
             ("ニガテ帳で介護福祉士の過去問は解けますか?",
-             "解けます(iPhone)。アプリの中で介護福祉士を選ぶと、第38回の125問を、完全版では第33回〜第38回の750問を解けます。"),
+             "解けます(iPhone・Android)。アプリの中で介護福祉士を選ぶと、第38回の125問を、完全版では第33回〜第38回の750問を解けます。"),
         ],
     },
     {
@@ -853,7 +853,8 @@ MHLW = {"kango": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/kangosh
         "kanri": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/kanrieiyoushi/",
         "pt": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/rigakuryouhoushi/",
         "rinsho": "https://www.mhlw.go.jp/kouseiroudoushou/shikaku_shiken/rinshoukensagishi/"}
-# ページの頭の「知りたいこと」。2026-11-09 に各公式ページで確かめた日付
+# ページの頭の「知りたいこと」。2026-11-09 に各公式ページで確かめた日付(介護福祉士は 2026-12-09 に sssc.or.jp/kaigo/tetsuzuki.html で確かめ直した)
+HERO_CHECKED = {"kaigo": "2026年12月9日"}
 HERO = {
     "kaigo": [("申込", "2026年7月22日〜9月2日(受付は終了)"), ("受験票", "2026年12月11日(金)に発送予定"),
               ("合格基準", "第38回は125点中64点以上、かつ11の科目群すべてで得点あり"), ("合格発表", "2027年3月23日(火)")],
@@ -896,7 +897,7 @@ def hero_block(x):
             f'<p class="hd-l">第{x["round"]}回{e(x["name"])}国家試験 試験日</p>'
             f'<p class="hd-d">{e(x["date_ja"])}<span class="hd-n"></span></p>'
             f'<dl class="hd-f">{rows}</dl>'
-            f'<p class="hd-s">出典: <a href="{org_url}">{org}の公式ページ</a>(2026年11月9日に確認)。最新は必ず公式で確かめてください。</p>'
+            f'<p class="hd-s">出典: <a href="{org_url}">{org}の公式ページ</a>({HERO_CHECKED.get(k, "2026年11月9日")}に確認)。最新は必ず公式で確かめてください。</p>'
             f'<p class="hd-a">{e(app)}: {e(IOS_LEAD)}</p>'
             f'<div class="nc-btns">{cta_btns(k, "top")}</div>{as_url(store_urls(k)[0])}</div>'
             '<style>.hero{border:1px solid var(--line);border-radius:14px;background:var(--tint);padding:16px 16px 14px;margin:18px 0 0}'

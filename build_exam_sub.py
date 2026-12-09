@@ -474,7 +474,7 @@ def tail(x, slug):
     out.append("</ul></section>")
     # アプリ(短く)
     if a["status"] == "live":
-        app_txt = (f"過去問を解き直すためのアプリ「ニガテ帳」(iPhone)に、{nm}国家試験の{e(a['range'])}が入っています。"
+        app_txt = (f"過去問を解き直すためのアプリ「ニガテ帳」(iPhone・Android)に、{nm}国家試験の{e(a['range'])}が入っています。"
                    f"{e(a['free'])}はすぐに解けて、それより前の回は完全版で解けます。間違えた問題が残り、日を空けて2回続けて正解すると消えます。")
         link = f'<a href="/exam/{k}/#app">アプリのくわしい説明</a>'
     else:
