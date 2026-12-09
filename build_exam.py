@@ -9,7 +9,7 @@ import html
 import json
 import os, re
 
-BASE = "https://kame6493-del.github.io"
+BASE = "https://yurustudio.github.io"  # 12/9 正の場所を yurustudio にそろえた(tools/seo_kit.py)
 ROOT = os.path.dirname(os.path.abspath(__file__))
 UPDATED = "2026-10-07"
 UPDATED_JA = "2026年10月7日"

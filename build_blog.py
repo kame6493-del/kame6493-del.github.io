@@ -76,7 +76,7 @@ PAGE = '''<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}｜YURU 開発日記</title>
 <meta name="description" content="{desc}">
-<link rel="canonical" href="https://kame6493-del.github.io/blog/{slug}.html">
+<link rel="canonical" href="https://yurustudio.github.io/blog/{slug}.html">
 {banner}<meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:type" content="article">
@@ -184,7 +184,7 @@ def build():
         else:
             app = ''
         page = K.render(dict(
-            path=f'/blog/{slug}.html', canonical=f'https://kame6493-del.github.io/blog/{slug}.html', theme=theme,
+            path=f'/blog/{slug}.html', canonical=f'https://yurustudio.github.io/blog/{slug}.html', theme=theme,
             title=title, seo_title=f'{title}｜YURU 開発日記', desc=desc,
             og_image=og[0], og_w=og[1], og_h=og[2], twitter_card=og[3],
             published=date, modified=date, audience=aud,
