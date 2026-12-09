@@ -5,6 +5,6 @@ globalThis.OIWAI = {
     sku: 'oiwai_unlimited',
     right: 'unlimited',
   },
-  play: 'https://play.google.com/store/apps/details?id=jp.hajimete.oiwai',
+  play: 'https://play.google.com/store/apps/details?id=jp.hajimete.oiwai&referrer=utm_source%3Doiwai%26utm_medium%3Dweb%26utm_campaign%3Dapp',
   site: 'https://yurustudio.github.io/oiwai/',
 };

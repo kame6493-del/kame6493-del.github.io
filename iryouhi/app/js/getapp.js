@@ -3,6 +3,10 @@
 //   ios.mode: 'auto' = App Store の検索 API で公開を確かめてからボタンを出す / 'on' = 出す / 'review' = 審査中の文 / 'off' = 準備中の文
 //   android.mode: 'store' = Play のページ / 'testing' = グループ→テスト参加の2段 / 'soon' = 近日の文
 // 値段・「無料」は書かない。値段はアプリの中でストアから読む。
+// 正本は /common/getapp.js(サイト)。各アプリの app/js/getapp.js と、アプリの正本の www/js/getapp.js は写し(tools/sync_getapp.py で写す)。
+// ストアのリンクには出どころの印を自動で付ける(ios_release/tools/tag_store_links.py と同じ形):
+//   App Store: pt=129523583&ct=web_<フォルダ>_<ページ>&mt=8 / Play: referrer=utm_source=<フォルダ>&utm_medium=web&utm_campaign=<ページ>
+//   アプリの中(Capacitor)では付けない。押した数は /common/gc-events.js がリンク先で数えるので、ここでは数えない。
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function platform(nav = (typeof navigator !== 'undefined' ? navigator : {}), loc = (typeof location !== 'undefined' ? location : null)) {
@@ -15,6 +19,40 @@ export function platform(nav = (typeof navigator !== 'undefined' ? navigator : {
 }
 
 export const appStoreUrl = id => `https://apps.apple.com/jp/app/id${id}`;
+
+const PT = '129523583';
+const clean = (x, keepHyphen) => {
+  let v = String(x).toLowerCase();
+  v = keepHyphen ? v.replace(/[^a-z0-9_\-]/g, '_') : v.replace(/-/g, '_').replace(/[^a-z0-9_]/g, '_');
+  return v.replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+};
+// ページの場所から、サイト(先頭のフォルダ)と短いページ名を決める。番号だけの段と index.html は落とし、最大2段
+export function sitePage(pathname = (typeof location !== 'undefined' ? location.pathname : '/')) {
+  const parts = pathname.split('/').filter(Boolean);
+  const site = parts.length > 1 || (parts.length === 1 && !/\.html?$/i.test(parts[0])) ? parts.shift() : 'home';
+  let hadId = false;
+  const segs = [];
+  for (let p of parts) {
+    if (/^index\.html?$/i.test(p)) continue;
+    p = p.replace(/\.html?$/i, '');
+    if (/^[a-z]?\d+(?:-[a-z]?\d+)*$/i.test(p)) { hadId = true; continue; }
+    segs.push(p);
+  }
+  const page = segs.slice(0, 2).join('_') || (hadId ? 'item' : 'top');
+  return { site, page };
+}
+const isNative = () => { try { const C = globalThis.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); } catch (e) { return false; } };
+// ストアの URL に印を付ける(付いていれば、そのまま)
+export function tagStore(url, sp = sitePage()) {
+  if (!url || isNative()) return url;
+  const low = url.toLowerCase();
+  const join = (u, q) => { const [b, h] = u.split('#'); return b + (b.includes('?') ? '&' : '?') + q + (h !== undefined ? '#' + h : ''); };
+  if (low.includes('play.google.com/store/apps/details') && !/[?&]referrer=/.test(low))
+    return join(url, `referrer=utm_source%3D${clean(sp.site, true)}%26utm_medium%3Dweb%26utm_campaign%3D${clean(sp.page, true)}`);
+  if (low.includes('apps.apple.com') && !/[?&]ct=/.test(low))
+    return join(url, `${/[?&]pt=/.test(low) ? '' : `pt=${PT}&`}ct=${('web_' + clean(sp.site, false) + '_' + clean(sp.page, false)).slice(0, 100).replace(/_+$/, '')}&mt=8`);
+  return url;
+}
 
 // App Store に出ているか(検索 API は CORS 可)。結果は1回だけ聞いて覚える
 const live = {};
@@ -34,7 +72,7 @@ const LOGO = {
 function iosPart(cfg, isLive) {
   const i = cfg.ios || {};
   if (i.appId && (i.mode === 'on' || (i.mode === 'auto' && isLive)))
-    return `<a class="ga-btn ga-apple" href="${esc(appStoreUrl(i.appId))}" target="_blank" rel="noopener">${LOGO.apple}App Store で開く</a>`;
+    return `<a class="ga-btn ga-apple" href="${esc(tagStore(appStoreUrl(i.appId)))}" target="_blank" rel="noopener">${LOGO.apple}App Store で開く</a>`;
   if (i.mode === 'auto' || i.mode === 'review')
     return `<p class="ga-wait">iPhone 版は Apple の審査を待っています。出たら、このページから開けるようになります。</p>`;
   return `<p class="ga-wait">iPhone 版はまだありません。いまは Android 版を先に用意しています。</p>`;
@@ -43,7 +81,7 @@ function iosPart(cfg, isLive) {
 function androidPart(cfg) {
   const a = cfg.android || {};
   if (a.mode === 'store' && a.store)
-    return `<a class="ga-btn ga-play" href="${esc(a.store)}" target="_blank" rel="noopener">${LOGO.play}Google Play で開く</a>`;
+    return `<a class="ga-btn ga-play" href="${esc(tagStore(a.store))}" target="_blank" rel="noopener">${LOGO.play}Google Play で開く</a>`;
   if (a.mode === 'testing' && a.group && a.testing)
     return `<p class="ga-note">Android 版はいま、テストの形で配っています。入るには2つの手続きがあります。</p>
       <ol class="ga-steps">

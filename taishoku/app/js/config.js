@@ -5,5 +5,5 @@ window.TAISHOKU_CONFIG = {
     entitlement: 'unlimited',
     productId: 'taishoku_unlimited',
   },
-  playUrl: 'https://play.google.com/store/apps/details?id=jp.taishoku.tetsuzuki',
+  playUrl: 'https://play.google.com/store/apps/details?id=jp.taishoku.tetsuzuki&referrer=utm_source%3Dtaishoku%26utm_medium%3Dweb%26utm_campaign%3Dapp',
 };
