@@ -373,7 +373,7 @@ function openBuy(reason) {
       <li><i>${ICON.coin}</i><div><b>一度の支払いだけ</b><span>買い切りです。月ごとの支払いはありません。</span></div></li>
       <li><i>${ICON.noad}</i><div><b>広告なし</b><span>広告は出ません。写真も端末の外へ送りません。</span></div></li></ul>
     ${app ? `<button class="btn primary" id="buy" ${Buy.busy ? 'disabled' : ''}>何回でも使える版にする${Buy.price ? `(${esc(Buy.price)})` : ''}</button><button class="link center" id="restore">購入を戻す</button>`
-      : `<p class="note">ブラウザ版では購入できません。Android のアプリでお使いください。</p>`}
+      : `<p class="note">ブラウザ版では購入できません。アプリ版(iPhone・Android)でお使いください。 <a href="../get/">アプリ版の入れ方 ›</a></p>`}
     <p class="msg">${esc(Buy.message || '')}</p></div>`;
   $('#closebuy').onclick = closeBuy;
   const b = $('#buy'); if (b) b.onclick = () => Buy.buy();

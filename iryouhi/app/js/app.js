@@ -477,7 +477,7 @@ function vBuy() {
         <p class="note" style="text-align:center">どちらを選んでも、使える機能は同じです。</p>
         <button class="btn green" data-act="purchase" ${P.busy || !P.plans[P.selected] ? 'disabled' : ''}>${P.busy ? 'お待ちください' : P.selected === 'annual' ? '年額プランで始める' : '買い切りで購入する'}</button>
         <button class="link" data-act="restore-purchase">購入を復元(機種変更・入れ直しの時)</button>`
-      : `<div class="card blue"><p>ブラウザ版では購入できません。Android のアプリ版で購入すると、すべての機能が使えます。</p></div>${CFG.playUrl ? `<a class="btn" href="${CFG.playUrl}" target="_blank" rel="noopener" style="text-decoration:none">Google Play で見る</a>` : ''}`;
+      : `<div class="card blue"><p>ブラウザ版では購入できません。アプリ版で購入すると、すべての機能が使えます。</p></div><a class="btn" href="../get/" style="text-decoration:none">アプリ版の入れ方を見る</a>`;
   return `${bar('すべて使える版', { back: S.back || 'home' })}<div class="body">
     <img class="buy-art" src="img/buy_art.png" alt="">
     ${reason ? `<div class="card blue"><p>${reason}</p></div>` : ''}

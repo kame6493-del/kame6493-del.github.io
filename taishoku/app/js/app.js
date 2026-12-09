@@ -150,7 +150,7 @@ function viewBuy() {
   else if (st.phase === 'loading') act = `<p class="muted">ストアに問い合わせています…</p>`;
   else if (st.phase === 'nokey') act = `<p class="muted">購入の準備中です。</p>`;
   else if (st.phase === 'closed') act = `<p class="muted">ストアにつながりませんでした。通信を確かめて、あとでもう一度開いてください。</p>`;
-  else act = `<p class="muted">購入は Android のアプリ版でできます。ブラウザ版では購入できません。</p>`;
+  else act = `<p class="muted">購入はアプリ版(iPhone・Android)でできます。ブラウザ版では購入できません。 <a href="../get/">アプリ版の入れ方 ›</a></p>`;
   const canRestore = st.phase === 'open' || st.phase === 'closed';
   return `<p><button class="s" data-sub="">← もどる</button></p>
   <h2 style="font-size:20px;color:var(--ink)">すべての機能で、退職の手続きを進めやすく</h2>
