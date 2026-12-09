@@ -7,6 +7,7 @@
     "taishoku": {"name": "退職の手続きとお金", "path": "/taishoku/", "icon": "/img/shots/i-taishoku.webp", "og": "/taishoku/app/img/intro.jpg", "line": "退職の日から、保険・年金・税金・ハローワークのやることを順に並べる", "group": "life"},
     "oiwai": {"name": "はじめてのおいわい", "path": "/oiwai/", "icon": "/img/shots/i-oiwai.webp", "og": "/oiwai/app/img/hero.jpg", "line": "お宮参り・お食い初め・七五三の日取りと六曜、記念のカード", "group": "life"},
     "nunoate": {"name": "布あてパーソナルカラー", "path": "/nunoate/", "icon": "/img/shots/i-nunoate.webp", "og": "/nunoate/img/hero.webp", "line": "顔の下に色の布を当てて、似合う色を自分で見比べる", "group": "life"},
+    "kaikei": {"name": "はじめての会計係", "path": "/kaikei/", "icon": "/img/shots/i-kaikei.webp", "og": "/kaikei/img/icon.png", "line": "PTA・子ども会の会計の帳簿と決算報告書、次の会計さんへの引き継ぎ", "group": "life"},
     "tojimari": {"name": "トジマリ", "path": "/tojimari/", "icon": "/img/shots/i-tojimari.webp", "og": "/tojimari/img/start.jpg", "line": "スマホとお金の戸締まり(画面ロック・2段階認証など)を1つずつ点検する", "group": "life", "link": "点検の手順(Android)"}
   },
   "rules": [
