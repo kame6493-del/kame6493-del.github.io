@@ -4,5 +4,5 @@
 // Android が製品版に出たら android.mode を 'store' に替える。
 window.SP_CONFIG = window.SP_CONFIG || { rcKeys: { android: 'goog_nmHFIAWwdfdlHWnNhvGvMTUeELB', ios: 'appl_cKQDFXiFRwRwcBvsFYDpQVNPNqd' }, freeExports: 1, browserExports: 3, playUrl: 'https://play.google.com/apps/testing/jp.shoumeishashin.app',
   get: { page: 'https://yurustudio.github.io/shoumei/get/',
-    ios: { appId: '6843836303', mode: 'auto' },
+    ios: { appId: '6843836303', mode: 'on' },
     android: { mode: 'testing', group: 'https://groups.google.com/g/AndroidClosedJP', testing: 'https://play.google.com/apps/testing/jp.shoumeishashin.app', store: 'https://play.google.com/store/apps/details?id=jp.shoumeishashin.app' } } };
