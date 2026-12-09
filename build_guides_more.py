@@ -1934,8 +1934,11 @@ def main():
             f.write(html)
         paths.append(a["path"])
         mods[a["path"]] = a.get("modified", DAY)
-    add_sitemap("sitemap.xml", BASE, paths, mods)
-    add_sitemap("sitemap-yuru.xml", "https://yurustudio.github.io", paths, mods)
+    # 12/9 サイトマップは tools/build_sitemap.py の1系統(lastmod は git の日付)。add_sitemap は使わない
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import build_sitemap
+    build_sitemap.main([])
     print("ok", paths)
 
 

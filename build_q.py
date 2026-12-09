@@ -302,13 +302,11 @@ def build_round(x0, allq, ex, urls):
 
 
 def write_sitemap(urls):
-    sm = os.path.join(ROOT, "sitemap.xml")
-    s = open(sm, encoding="utf-8").read()
-    s = re.sub(r"<url><loc>[^<]*/q/[^<]*</loc>[^\n]*\n", "", s)
-    add = "".join(f"<url><loc>{u}</loc><lastmod>{__import__('datetime').date.today().isoformat()}</lastmod></url>\n" for u in urls)
-    s = s.replace("</urlset>", add + "</urlset>")
-    open(sm, "w", encoding="utf-8", newline="\n").write(s)
-    print("sitemap +", len(urls))
+    # 12/9 サイトマップは tools/build_sitemap.py の1系統(サイト全体を歩いて作り直す)
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import build_sitemap
+    build_sitemap.main([])
 
 
 if __name__ == "__main__":

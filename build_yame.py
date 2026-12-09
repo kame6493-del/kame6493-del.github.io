@@ -124,11 +124,11 @@ def main():
         os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "index.html"), "w", encoding="utf-8", newline="\n").write(html)
         urls.append(url)
-    sm = os.path.join(ROOT, "sitemap.xml")
-    s = open(sm, encoding="utf-8").read()
-    s = re.sub(r"<url><loc>[^<]*/yamebiyori/[^<]*</loc>[^\n]*\n", "", s)
-    s = s.replace("</urlset>", "".join(f"<url><loc>{u}</loc><lastmod>{B.UPDATED}</lastmod></url>\n" for u in urls) + "</urlset>")
-    open(sm, "w", encoding="utf-8", newline="\n").write(s)
+    # 12/9 サイトマップは tools/build_sitemap.py の1系統
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import build_sitemap
+    build_sitemap.main([])
     print("ok", urls)
 
 

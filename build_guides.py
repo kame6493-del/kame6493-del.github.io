@@ -422,12 +422,11 @@ def main():
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8", newline="\n") as f:
             f.write(html)
         urls.append(url)
-    sm = os.path.join(ROOT, "sitemap.xml")
-    s = open(sm, encoding="utf-8").read()
-    for u in urls:
-        if u not in s:
-            s = s.replace("</urlset>", f"<url><loc>{u}</loc><lastmod>{B.UPDATED}</lastmod></url>\n</urlset>")
-    open(sm, "w", encoding="utf-8", newline="\n").write(s)
+    # 12/9 サイトマップは tools/build_sitemap.py の1系統(サイト全体を歩いて作り直す)
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import build_sitemap
+    build_sitemap.main([])
     print("ok", urls)
 
 

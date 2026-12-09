@@ -203,8 +203,11 @@ def main():
         d = os.path.join(ROOT, *path.strip("/").split("/")); os.makedirs(d, exist_ok=True)
         open(os.path.join(d, "index.html"), "w", encoding="utf-8", newline="\n").write(h)
         print(path, len(h))
-    add_sitemap("sitemap.xml", "https://kame6493-del.github.io", list(out))
-    add_sitemap("sitemap-yuru.xml", BASE, list(out))
+    # 12/9 サイトマップは tools/build_sitemap.py の1系統。帯・パンくずは tools/seo_apply.py
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import build_sitemap
+    build_sitemap.main([])
 
 
 if __name__ == "__main__":
