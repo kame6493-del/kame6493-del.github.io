@@ -108,6 +108,9 @@ PAGE = '''<!doctype html>
   .ab-a {{ font-size: 13px; color: var(--sub); }}
   .ab-tm {{ font-size: 11px; color: var(--sub); margin: 10px 0 0 !important; }}
 </style>
+<script>(window.goatcounter=window.goatcounter||{{}}).path=function(p){{return location.host+p}}</script>
+<script data-goatcounter="https://yuichinashima.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script src="/common/gc-events.js" async></script>
 </head>
 <body>
 <main>

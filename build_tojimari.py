@@ -128,7 +128,11 @@ def page(path, title, desc, body, og_img="/tojimari/img/start.jpg"):
 <meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:url" content="{url}">
 <meta property="og:image" content="{BASE}{og_img}"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/tojimari/img/icon.png">
-<style>{CSS}</style></head>
+<style>{CSS}</style>
+<script>(window.goatcounter=window.goatcounter||{{}}).path=function(p){{return location.host+p}}</script>
+<script data-goatcounter="https://yuichinashima.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script src="/common/gc-events.js" async></script>
+</head>
 <body><header class="top"><a href="/tojimari/"><img src="/tojimari/img/icon.png" alt="" width="36" height="36"><span><b>トジマリ</b><br><small>スマホとお金の戸締まり</small></span></a></header>
 <main>{body}</main>
 <footer><p>このページの手順は、各社の公式ヘルプを開いて読み、書かれている順番と画面の言葉のまま写しました。画面は機種や版で変わることがあります。各社の名前は説明のために書いているだけで、トジマリは各社と関係のない、個人の開発者が作ったアプリです。</p>

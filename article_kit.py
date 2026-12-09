@@ -406,6 +406,9 @@ def render(a):
 <meta name="twitter:site" content="@apkderete">
 {a.get("extra_head", "")}<script type="application/ld+json">{ld}</script>
 <style>{CSS % t}</style>
+<script>(window.goatcounter=window.goatcounter||{{}}).path=function(p){{return location.host+p}}</script>
+<script data-goatcounter="https://yuichinashima.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script src="/common/gc-events.js" async></script>
 </head>
 <body>
 <header class="sh"><div class="sh-in"><a class="sh-logo" href="{t["brand_url"]}"><img src="{t["icon"]}" alt="" width="30" height="30">{e(t["brand"])}</a><nav aria-label="サイト">{"".join(f'<a href="{u}"{" class=opt" if i else ""}>{e(n)}</a>' for i, (n, u) in enumerate(nav))}</nav></div></header>
