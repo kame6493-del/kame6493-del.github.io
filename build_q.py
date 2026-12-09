@@ -29,6 +29,10 @@ EXAMS = [
     ("seishin", "精神保健福祉士", "public/data/seishin/questions.json", 28, "社会福祉振興・試験センター", SSSC_NOTE, "multi_live"),
 ]
 
+# 答えを開いた・アプリの案内が出たを数える(common/q-funnel.js)。12/9 介護福祉士の1試験で試し、28日後に広げるか決める
+FUNNEL_EXAMS = {"kaigo"}
+FUNNEL_JS = '<script src="/common/q-funnel.js" async></script>\n'
+
 # 解説なしで正答まで載せる前の回(アプリでは完全版の中身)
 OLDER = {"kaigo": [37, 36, 35, 34, 33], "kanri": [39, 38, 37, 36], "rinsho": [71, 70, 69, 68],
          "pt": [60, 59, 58, 57], "shakai": [37], "seishin": [27]}
@@ -152,7 +156,7 @@ def page(x, q, prev, nxt, qs=(), latest=None):
 {app_cta(name, state, key)}
 {B.ADMAX}
 {B.NC_ASSETS}
-</main>"""
+{FUNNEL_JS if key in FUNNEL_EXAMS else ""}</main>"""
     return B.head(title, desc, url, ld) + body + B.FOOT
 
 
