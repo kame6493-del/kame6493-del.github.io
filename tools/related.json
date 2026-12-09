@@ -1,0 +1,33 @@
+{
+  "_note": "関連アプリの帯(seo_kit.related_band)の元。from はページのパスの正規表現(一番長く合う行を使う)。to は最大2本。使う人の場面が重なる物だけを足す。ゲームと生活の道具はつながない。apps はサイトのアプリの一覧(/apps/ とトップの節にも使う)。",
+  "apps": {
+    "iryouhi": {"name": "医療費控除 領収書まとめ", "path": "/iryouhi/", "icon": "/img/shots/i-iryouhi.webp", "og": "/iryouhi/img/icon.png", "line": "医療費の領収書を撮って、国税庁の集計フォームの形にまとめる", "group": "life"},
+    "shoumei": {"name": "規格ぴったり証明写真", "path": "/shoumei/", "icon": "/img/shots/i-shoumei.webp", "og": "/shoumei/img/icon.png", "line": "証明写真を家で撮って規格の大きさにし、コンビニで印刷する", "group": "life"},
+    "noshi": {"name": "のし袋と封筒 なぞり書き", "path": "/noshi/", "icon": "/img/shots/i-noshi.webp", "og": "/noshi/img/og.jpg", "line": "のし袋・封筒の名前と表書きを、見本をなぞって書く", "group": "life"},
+    "taishoku": {"name": "退職の手続きとお金", "path": "/taishoku/", "icon": "/img/shots/i-taishoku.webp", "og": "/taishoku/app/img/intro.jpg", "line": "退職の日から、保険・年金・税金・ハローワークのやることを順に並べる", "group": "life"},
+    "oiwai": {"name": "はじめてのおいわい", "path": "/oiwai/", "icon": "/img/shots/i-oiwai.webp", "og": "/oiwai/app/img/hero.jpg", "line": "お宮参り・お食い初め・七五三の日取りと六曜、記念のカード", "group": "life"},
+    "nunoate": {"name": "布あてパーソナルカラー", "path": "/nunoate/", "icon": "/img/shots/i-nunoate.webp", "og": "/nunoate/img/hero.webp", "line": "顔の下に色の布を当てて、似合う色を自分で見比べる", "group": "life"},
+    "tojimari": {"name": "トジマリ", "path": "/tojimari/", "icon": "/img/shots/i-tojimari.webp", "og": "/tojimari/img/start.jpg", "line": "スマホとお金の戸締まり(画面ロック・2段階認証など)を1つずつ点検する", "group": "life", "link": "点検の手順(Android)"}
+  },
+  "rules": [
+    {"from": ["/exam/kango/gansho/", "/exam/pt/shutsugan/", "/exam/kanri/shutsugan/"],
+     "to": [{"app": "shoumei", "path": "/shoumei/exam/", "text": "願書に貼る写真を家で撮って、規格の大きさでコンビニ印刷"}]},
+    {"from": ["/taishoku/.*"],
+     "to": [{"app": "shoumei", "path": "/shoumei/resume/", "text": "転職の履歴書の写真を家で撮って、コンビニで印刷"},
+            {"app": "iryouhi", "path": "/iryouhi/", "text": "医療費が多かった年は、確定申告で医療費控除もまとめて"}]},
+    {"from": ["/taishoku/todoke/"],
+     "to": [{"app": "noshi", "path": "/noshi/kaki/fuutou/", "text": "退職届を郵送する時の封筒の宛名を、見本をなぞって書く"},
+            {"app": "shoumei", "path": "/shoumei/resume/", "text": "転職の履歴書の写真を家で撮って、コンビニで印刷"}]},
+    {"from": ["/taishoku/fuutou/"],
+     "to": [{"app": "noshi", "path": "/noshi/kaki/fuutou/", "text": "封筒の宛名を、見本をなぞって書く"},
+            {"app": "shoumei", "path": "/shoumei/resume/", "text": "転職の履歴書の写真を家で撮って、コンビニで印刷"}]},
+    {"from": ["/noshi/kaki/fuutou/"],
+     "to": [{"app": "taishoku", "path": "/taishoku/todoke/", "text": "退職届・退職願の書き方と、縦書きの見本"}]},
+    {"from": ["/oiwai/.*"],
+     "to": [{"app": "noshi", "path": "/noshi/kaki/shussan/", "text": "出産祝い・お宮参りののし袋の表書きを、見本をなぞって書く"}]},
+    {"from": ["/noshi/kaki/shussan/"],
+     "to": [{"app": "oiwai", "path": "/oiwai/", "text": "お宮参り・お食い初め・七五三の日取りと六曜"}]},
+    {"from": ["/shoumei/resume/"],
+     "to": [{"app": "taishoku", "path": "/taishoku/", "text": "退職の日から、保険・年金・税金のやることを順に"}]}
+  ]
+}

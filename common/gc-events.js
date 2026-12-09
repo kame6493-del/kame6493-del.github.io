@@ -1,6 +1,7 @@
 /* ストアのボタン(App Store・Google Play)が押された数を GoatCounter のイベントで数える。
    リンクの href は変えず、押した時の移動も止めない。count.js が読めない時は何もしない。
-   名前: click-ios-<サイト>-<ページ>@<ホスト> / click-play-<サイト>-<ページ>@<ホスト> */
+   名前: click-ios-<サイト>-<ページ>@<ホスト> / click-play-<サイト>-<ページ>@<ホスト>
+   関連アプリの帯(data-cross の付いたリンク)は cross-<行き先>-<サイト>-<ページ>@<ホスト> */
 (function () {
   'use strict';
   if (!document.addEventListener) return;
@@ -34,11 +35,12 @@
       var a = linkOf(ev.target);
       if (!a) return;
       var k = kind(a);
-      if (!k) return;
+      var cross = a.getAttribute('data-cross');  // 関連アプリの帯(tools/seo_kit.py)。cross-<行き先>-<サイト>-<ページ>
+      if (!k && !cross) return;
       var gc = window.goatcounter;
       if (!gc || typeof gc.count !== 'function') return;
       gc.count({
-        path: 'click-' + k + '-' + pageName() + '@' + location.host,
+        path: (k ? 'click-' + k : 'cross-' + cross.replace(/[^a-z0-9_-]/gi, '')) + '-' + pageName() + '@' + location.host,
         title: location.host + location.pathname,
         referrer: '',
         event: true
