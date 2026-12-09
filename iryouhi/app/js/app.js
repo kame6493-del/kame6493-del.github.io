@@ -25,7 +25,7 @@ const NTA = {
 };
 const CAT_ICON = { shinryo: I.stetho, iyakuhin: I.pill, kaigo: I.care, sonota: I.plusBox };
 const CAT_LABEL = { shinryo: '診療・治療', iyakuhin: '医薬品購入', kaigo: '介護保険<br>サービス', sonota: 'その他の<br>医療費' };
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 let D = load();
 const P = createPurchase();
@@ -416,7 +416,7 @@ function vSettings() {
     ${row('restore', I.folderDown, 'バックアップの読み込み', '保存したファイルから復元します')}
     ${row('year', I.calendar, '年の切り替え', '', `${D.year}年`)}
     ${row('font', I.text, '文字の大きさ', '', fsLabel)}
-    ${row('buy', I.restore, owned() ? 'すべて使える版(購入済み)' : 'すべて使える版・購入を戻す', '機種変更後の再インストールなど')}
+    ${row('buy', I.restore, owned() ? 'すべて使える版(購入済み)' : 'すべて使える版・購入を復元', '年額プラン・買い切り/機種変更の時の復元')}
     ${row('privacy', I.shield, 'プライバシーについて', 'データは端末の中だけで処理します')}
     ${row('faq', I.help, 'よくある質問', '')}
     ${row('nta', I.external, '医療費控除について(国税庁)', '')}
@@ -434,36 +434,67 @@ function vGetApp() {
   const r = S.buyReason;
   const top = { limit: `記録が${FREE_LIMIT}件になりました`, xlsx: 'Excel の書き出しはアプリ版で', person: '家族の分はアプリ版で' }[r];
   const heading = { limit: '家族の分も、1年分も、アプリで', xlsx: '集計フォームの書き出しはアプリで', person: '家族の分も、アプリでまとめられます' }[r] || '家族の分も、1年分も、アプリで';
-  const sub = r === 'limit' ? `ブラウザ版で記録できるのは、本人の分の${FREE_LIMIT}件までです。アプリ版は一度の購入で、次の3つが使えるようになります。`
-    : 'ブラウザ版で使えるのは、本人の分の記録だけです。アプリ版は一度の購入で、次の3つが使えるようになります。';
+  const sub = r === 'limit' ? `ブラウザ版で記録できるのは、本人の分の${FREE_LIMIT}件までです。アプリ版は年額プランか買い切りの購入で、次の3つが使えるようになります。`
+    : 'ブラウザ版で使えるのは、本人の分の記録だけです。アプリ版は年額プランか買い切りの購入で、次の3つが使えるようになります。';
   const feats = [['件数の制限なし', '1年分、家族全員の領収書を記録できます', I.infinity], ['家族の追加', '人ごとに分けて合計できます', I.family], ['国税庁の集計フォーム(Excel)の書き出し', '医療費集計フォームと同じ並びで書き出せます', I.excel]];
   return `${bar('アプリ版のご案内', { back: S.back || 'home' })}${top ? `<div class="ga-top">${esc(top)}</div>` : ''}<div class="body getapp" style="--ga:var(--main);--ga-bg:var(--panel)">
     <img class="buy-art" src="img/buy_art.png" alt="">
     ${getAppHTML(CFG.get || {}, { heading, sub, features: feats, qr: 'img/qr_get.png' })}
     <div class="card blue"><p>ブラウザ版の記録は、このブラウザの中に残ります。アプリ版へは、設定の「バックアップ」で書き出したファイルを読み込んで移せます。</p></div>
-    <p class="note">一度払うだけ・サブスクなし・広告なし。医療費控除の対象かどうかの判断はしません。</p>
+    <p class="note">アプリ版は年額プラン(自動更新)と買い切りから選べます。どちらも広告なし。医療費控除の対象かどうかの判断はしません。</p>
   </div>`;
 }
+
+// 利用規約・プライバシーポリシー(サイトのページ。iOS の購入には Apple の標準の使用許諾契約も当たる・規約のページに書いた)
+const TERMS_URL = CFG.termsUrl || 'https://yurustudio.github.io/iryouhi/terms.html';
+const PRIVACY_URL = CFG.privacyUrl || 'https://yurustudio.github.io/iryouhi/privacy.html';
+function manageUrl() {
+  if (P.manageUrl) return P.manageUrl;
+  return storeName() === 'App Store' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions?package=jp.iryouhi.matome';
+}
+function ymd(ms) { const d = new Date(ms); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`; }
 
 function vBuy() {
   const app = P.isApp();
   if (!app && !owned()) return vGetApp();
   const reason = { limit: `記録は${FREE_LIMIT}件まで使えます。続けて記録するには、すべて使える版にしてください。`, xlsx: '集計フォーム(Excel)の書き出しは、すべて使える版の機能です。', person: '家族を足すのは、すべて使える版の機能です。' }[S.buyReason] || '';
+  const st = P.status, sname = storeName();
+  const plan = (k, title, sub) => {
+    const pl = P.plans[k], on = P.selected === k;
+    return `<button class="plan${on ? ' on' : ''}" data-act="plan" data-k="${k}" role="radio" aria-checked="${on}" ${pl ? '' : 'disabled'}>
+      <span class="dot"></span><span class="pt"><b>${title}</b><small>${sub}</small></span><span class="pp">${pl && pl.price ? esc(pl.price) + (k === 'annual' ? '<small>/年</small>' : '') : (pl ? '' : '準備中')}</span></button>`;
+  };
+  const ownedCard = st && st.kind === 'annual'
+    ? `<div class="card blue"><p><b>年額プランで利用中です。</b>すべての機能が使えます。</p>
+        <p class="note">${st.expires ? `${st.willRenew ? '次の更新日' : '使える期限'}: ${ymd(st.expires)}。` : ''}${st.willRenew ? '' : '自動更新は止まっています。'}解約・更新の確認は ${sname} の定期購入の画面からできます。</p>
+        <a class="btn sub small" href="${manageUrl()}" target="_blank" rel="noopener" style="text-decoration:none">${I.external} 定期購入の画面を開く</a></div>`
+    : `<div class="card blue"><p><b>購入済みです。</b>すべての機能が使えます。</p></div>`;
+  const buyArea = owned() ? ownedCard
+    : app ? `<div class="plans" role="radiogroup" aria-label="プランを選ぶ">
+          ${plan('annual', '年額プラン', '1年ごとに自動で更新')}
+          ${plan('lifetime', '買い切り', '一度の購入でずっと使える')}
+        </div>
+        <p class="note" style="text-align:center">どちらを選んでも、使える機能は同じです。</p>
+        <button class="btn green" data-act="purchase" ${P.busy || !P.plans[P.selected] ? 'disabled' : ''}>${P.busy ? 'お待ちください' : P.selected === 'annual' ? '年額プランで始める' : '買い切りで購入する'}</button>
+        <button class="link" data-act="restore-purchase">購入を復元(機種変更・入れ直しの時)</button>`
+      : `<div class="card blue"><p>ブラウザ版では購入できません。Android のアプリ版で購入すると、すべての機能が使えます。</p></div>${CFG.playUrl ? `<a class="btn" href="${CFG.playUrl}" target="_blank" rel="noopener" style="text-decoration:none">Google Play で見る</a>` : ''}`;
   return `${bar('すべて使える版', { back: S.back || 'home' })}<div class="body">
     <img class="buy-art" src="img/buy_art.png" alt="">
     ${reason ? `<div class="card blue"><p>${reason}</p></div>` : ''}
-    <div class="badges"><span>一度払うだけ</span><span>サブスクなし</span><span>広告なし</span></div>
+    <div class="badges"><span>広告なし</span><span>記録は端末の中だけ</span></div>
     <div>
       <div class="feat">${I.infinity}<div><b>件数の制限なし</b><span>1年分、家族全員の領収書を記録できます</span></div></div>
       <div class="feat"><span class="ficon-s">X</span><div><b>集計フォーム(Excel)の書き出し</b><span>国税庁の医療費集計フォームの形で書き出せます</span></div></div>
       <div class="feat">${I.family}<div><b>家族の追加</b><span>人ごとに分けて合計できます</span></div></div>
     </div>
-    ${owned() ? `<div class="card blue"><p><b>購入済みです。</b>すべての機能が使えます。</p></div>`
-      : app ? `<button class="btn green" data-act="purchase" ${P.busy ? 'disabled' : ''}>${P.busy ? 'お待ちください' : '購入する'}${P.price ? `(${esc(P.price)})` : ''}</button>
-               <button class="link" data-act="restore-purchase">購入を戻す(機種変更・入れ直しの時)</button>`
-            : `<div class="card blue"><p>ブラウザ版では購入できません。Android のアプリ版で購入すると、すべての機能が使えます。</p></div>${CFG.playUrl ? `<a class="btn" href="${CFG.playUrl}" target="_blank" rel="noopener" style="text-decoration:none">Google Play で見る</a>` : ''}`}
+    ${buyArea}
     ${P.message ? `<p class="note" style="text-align:center">${esc(P.message)}</p>` : ''}
-    <p class="note">購入は ${storeName()} を通して行います。データは購入の後もこの端末の中だけにあります。</p>
+    ${app || owned() ? `<div class="subinfo">
+      <p>年額プランは、1年ごとに自動で更新されます。更新日の24時間前までに解約しない限り、${sname} のアカウントに次の1年分が請求されます。</p>
+      <p>解約は ${sname} の定期購入の画面からいつでもできます。解約しても、払った期間の終わりまで使えます。アプリを消しても解約にはなりません。</p>
+      <p>買い切りは一度の購入で、更新や追加の請求はありません。購入は ${sname} を通して行います。データは購入の後もこの端末の中だけにあります。</p>
+      <p class="links"><a href="${TERMS_URL}" target="_blank" rel="noopener">利用規約</a><a href="${PRIVACY_URL}" target="_blank" rel="noopener">プライバシーポリシー</a>${app && !(st && st.kind === 'annual') ? `<a href="${manageUrl()}" target="_blank" rel="noopener">定期購入の管理</a>` : ''}</p>
+    </div>` : ''}
   </div>`;
 }
 
@@ -816,6 +847,7 @@ document.addEventListener('click', async e => {
   // 控除額の目安
   if (a === 'torikumi') { const v = selfMed(); readCompareFields(v); v.torikumi = !v.torikumi; setSelfMed(v); return render(); }
   if (a === 'cmp-save') { const v = selfMed(); readCompareFields(v); setSelfMed(v); toast('計算しなおしました'); return render(); }
+  if (a === 'plan') { P.select(ds.k); return; }
   if (a === 'purchase') { await P.buy(); return; }
   if (a === 'restore-purchase') { await P.restore(); return; }
 });

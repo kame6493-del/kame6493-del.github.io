@@ -299,3 +299,19 @@ button { cursor: pointer; }
 }
 .body.with-nav { padding-bottom: calc(72px + 2.6rem + env(safe-area-inset-bottom)); }
 .nav button span { white-space: nowrap; }
+/* 1.1.1 すべて使える版の2択(年額・買い切り) */
+.plans { display: flex; flex-direction: column; gap: 10px; }
+.plan { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: #fff; border: 2px solid var(--line); border-radius: 14px; padding: 14px 14px; font: inherit; color: inherit; cursor: pointer; }
+.plan.on { border-color: var(--main); background: var(--panel); }
+.plan:disabled { opacity: .55; }
+.plan .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; box-sizing: border-box; }
+.plan.on .dot { border: 7px solid var(--main); }
+.plan .pt { flex: 1; min-width: 0; }
+.plan .pt b { display: block; font-size: 1.1rem; }
+.plan .pt small { color: var(--sub); font-size: .88rem; }
+.plan .pp { font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
+.plan .pp small { font-size: .8rem; font-weight: 700; color: var(--sub); }
+.subinfo { font-size: .82rem; color: var(--sub); line-height: 1.6; border-top: 1px solid var(--line); padding-top: 8px; }
+.subinfo p { margin: 0 0 6px; }
+.subinfo .links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.subinfo .links a { color: var(--main); font-weight: 700; }

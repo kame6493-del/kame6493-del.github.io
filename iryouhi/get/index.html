@@ -56,7 +56,7 @@ td{padding:12px;border-top:1px solid var(--l);vertical-align:top}td:first-child{
 <body><header class="top"><a href="../"><img src="../img/icon.png" alt=""><span>医療費控除<br>領収書まとめ</span></a></header>
 <main class="wrap"><div id="ga" style="--ga:var(--m);--ga-bg:var(--p)"><h1>アプリ版のご案内</h1><p>Android 版を Google Play に出す準備をしています。</p></div>
 <a class="cta ghost" href="../app/">ブラウザ版で始める(本人の分20件まで) ›</a>
-</main><footer class="foot"><p>領収書の写真も記録も、端末の中だけに置きます。外へは送りません。広告は出ません。</p><p>このサイトとアプリは国税庁とは関係ありません。医療費控除の対象かどうかは判断しません。</p><p><a href="../privacy.html">プライバシーポリシー</a> ・ YURU Studio</p></footer>
+</main><footer class="foot"><p>領収書の写真も記録も、端末の中だけに置きます。外へは送りません。広告は出ません。</p><p>このサイトとアプリは国税庁とは関係ありません。医療費控除の対象かどうかは判断しません。</p><p><a href="../privacy.html">プライバシーポリシー</a> ・ <a href="../terms.html">利用規約</a> ・ YURU Studio</p></footer>
 <script src="../app/js/config.js"></script>
 <script type="module">
 import { getAppHTML, wireGetApp, injectGetAppCss } from '../app/js/getapp.js';
@@ -64,7 +64,7 @@ import { I } from '../app/js/icons.js';
 const cfg = (window.IR_CONFIG || {}).get || {};
 injectGetAppCss();
 const el = document.getElementById('ga');
-el.innerHTML = '<img class="ga-art" src="../app/img/buy_art.png" alt="">' + getAppHTML(cfg, { heading: '家族の分も、1年分も、アプリで', sub: 'ブラウザ版で記録できるのは、本人の分の20件までです。アプリ版は一度の購入で、次の3つが使えるようになります。サブスクではありません。',
+el.innerHTML = '<img class="ga-art" src="../app/img/buy_art.png" alt="">' + getAppHTML(cfg, { heading: '家族の分も、1年分も、アプリで', sub: 'ブラウザ版で記録できるのは、本人の分の20件までです。アプリ版は年額プラン(自動更新)か買い切りの購入で、次の3つが使えるようになります。どちらも使える機能は同じです。',
   features: [['件数の制限なし', '1年分、家族全員の領収書を記録できます', I.infinity], ['家族の追加', '人ごとに分けて合計できます', I.family], ['国税庁の集計フォーム(Excel)の書き出し', '医療費集計フォームと同じ並びで書き出せます', I.excel]], qr: '../app/img/qr_get.png' });
 wireGetApp(el, cfg);
 </script></body></html>
