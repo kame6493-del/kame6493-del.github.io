@@ -3,6 +3,8 @@
 
 // 無料で通知する項目(期限を過ぎると損が大きい所)。ほかは「すべて使える版」で
 export const FREE_NOTIFY = ['kokuho', 'ninkei', 'nenkin'];
+// 英語の一覧(en_timeline.js)は項目の free: true で決める
+export const isFree = (it) => !!it.free || FREE_NOTIFY.includes(it.id);
 
 const HOUR = 9; // 朝9時
 
@@ -24,16 +26,17 @@ function at(dueStr, addDay) {
  * @param items buildTimeline().items
  * @param {{unlocked:boolean, done:Set<string>|string[], now:Date}} o
  */
-export function planNotifications(items, { unlocked = false, done = [], now = new Date() } = {}) {
+export function planNotifications(items, { unlocked = false, done = [], now = new Date(), lang = 'ja' } = {}) {
+  const en = lang === 'en';
   const doneSet = new Set(done);
   const out = [];
   for (const it of items) {
     if (!it.notify || doneSet.has(it.id)) continue;
-    if (!unlocked && !FREE_NOTIFY.includes(it.id)) continue;
+    if (!unlocked && !isFree(it)) continue;
     const pre = at(it.dueStr, -1);
     const day = at(it.dueStr, 0);
-    if (pre > now) out.push({ id: notifId(it.id, 'pre'), title: '明日が期限: ' + it.title, body: '期限は ' + it.dueStr + ' です。', schedule: { at: pre, allowWhileIdle: true }, extra: { item: it.id } });
-    if (day > now) out.push({ id: notifId(it.id, 'day'), title: '今日が期限: ' + it.title, body: it.body ? it.body.slice(0, 80) : '', schedule: { at: day, allowWhileIdle: true }, extra: { item: it.id } });
+    if (pre > now) out.push({ id: notifId(it.id, 'pre'), title: (en ? 'Due tomorrow: ' : '明日が期限: ') + it.title, body: en ? 'Due on ' + it.dueStr + '.' : '期限は ' + it.dueStr + ' です。', schedule: { at: pre, allowWhileIdle: true }, extra: { item: it.id } });
+    if (day > now) out.push({ id: notifId(it.id, 'day'), title: (en ? 'Due today: ' : '今日が期限: ') + it.title, body: it.body ? it.body.slice(0, 80) : '', schedule: { at: day, allowWhileIdle: true }, extra: { item: it.id } });
   }
   return out;
 }
@@ -68,7 +71,7 @@ export function toICS(items, { unlocked = true } = {}) {
   const next = (s) => { const [y, m, d] = s.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d + 1)); return t.toISOString().slice(0, 10).replace(/-/g, ''); };
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//taishoku-tetsuzuki//JA', 'CALSCALE:GREGORIAN'];
   for (const it of items) {
-    if (!unlocked && !FREE_NOTIFY.includes(it.id)) continue;
+    if (!unlocked && !isFree(it)) continue;
     lines.push('BEGIN:VEVENT', 'UID:' + it.id + '-' + ymd(it.dueStr) + '@taishoku-tetsuzuki', 'DTSTAMP:20260101T000000Z',
       'DTSTART;VALUE=DATE:' + ymd(it.dueStr), 'DTEND;VALUE=DATE:' + next(it.dueStr), 'SUMMARY:' + esc(it.title));
     if (it.body) lines.push('DESCRIPTION:' + esc(it.body + (it.src ? '\n' + it.src : '')));

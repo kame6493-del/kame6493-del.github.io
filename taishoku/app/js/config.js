@@ -1,7 +1,7 @@
 // 設定。キーは空のまま(RevenueCat・Play の品の登録は持ち主の OK の後)。
 window.TAISHOKU_CONFIG = {
   shop: {
-    apiKey: { android: 'goog_zQELAmDHgWsyKMOrQciPDfLPZDD', ios: '' },
+    apiKey: { android: 'goog_zQELAmDHgWsyKMOrQciPDfLPZDD', ios: 'appl_fpKRTIBtNXLjuglkhiRdRHnBxSt' },
     entitlement: 'unlimited',
     productId: 'taishoku_unlimited',
   },

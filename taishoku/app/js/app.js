@@ -9,12 +9,14 @@ import { HEALTH_GUIDE, compareHealth } from './compare.js';
 import { HOLIDAYS } from './holidays.js';
 import { load, save, clearAll } from './store.js';
 import { createShop } from './purchase.js';
+import { makeEnViews, TITLES_EN, TABS_EN, SUB_TITLES_EN } from './en_views.js';
 const PRICE_LABEL = 'すべて使える版';
 const shop = createShop();
 
 let S = load();
 let tab = 'todo';
-let sub = null; // 'health' | 'paid'
+let sub = null; // 'health' | 'paid' | 'buy' | 'lump' | 'show'
+let showId = null;
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const today = () => fmt(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())));
@@ -25,6 +27,16 @@ const WD = '日月火水木金土';
 function jpDate(s) { const [y, m, d] = s.split('-').map(Number); return `${y}年${m}月${d}日(${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`; }
 const SAMPLE = { dept: '営業部第二課', name: '山田花子', company: '株式会社サンプル商事', ceo: '鈴木一郎' };
 
+// 言語: 設定で選んだ物。無ければ端末の言語が日本語なら日本語、ほかは英語(12/10 海外向け)
+function lang() {
+  if (S.lang === 'ja' || S.lang === 'en') return S.lang;
+  try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ja') return q; } catch (e) { /* なし */ }
+  const l = (globalThis.navigator && (navigator.languages && navigator.languages[0] || navigator.language)) || 'ja';
+  return /^ja/i.test(l) ? 'ja' : 'en';
+}
+const EN = makeEnViews({ S: () => S, esc, unlocked: () => shop.unlocked(), shop, storeName: () => storeName(), canNotify, holidays: HOL, today: () => today() });
+function items() { return lang() === 'en' ? EN.timelineEn().items : timeline().items; }
+
 function commit() { save(S); render(); }
 function lockNote(what) {
   return `<div class="lock">${esc(what)}は「${PRICE_LABEL}」で使えます。<br><button class="s" data-sub="buy">${PRICE_LABEL}について</button></div>`;
@@ -34,7 +46,7 @@ function timeline() {
 }
 async function resync() {
   if (!S.retireDate || !S.notifyOn || !canNotify()) return;
-  try { await syncNotifications(timeline().items, { unlocked: unlocked(), done: S.done }); } catch (e) { console.warn(e); }
+  try { await syncNotifications(items(), { unlocked: unlocked(), done: S.done, lang: lang() }); } catch (e) { console.warn(e); }
 }
 
 // ---------- やること ----------
@@ -142,6 +154,9 @@ function viewPaid() {
   return h;
 }
 
+// 支払いの画面の名前。iOS 版では App Store、ほかは Google Play(12/8 iOS 版)
+function storeName() { try { return globalThis.Capacitor?.getPlatform?.() === 'ios' ? 'App Store' : 'Google Play'; } catch (e) { return 'Google Play'; } }
+
 function viewBuy() {
   const st = shop.state;
   let act = '';
@@ -165,7 +180,7 @@ function viewBuy() {
   ${act}
   ${st.note ? `<p class="notice">${esc(st.note)}</p>` : ''}
   ${canRestore && !shop.unlocked() ? `<p><button class="s" id="shop-restore">前に買った人(購入を戻す)</button></p>` : ''}
-  <p class="muted">支払いは Google Play の画面で行います。このアプリはカードなどの情報を見ません。</p>`;
+  <p class="muted">支払いは ${storeName()} の画面で行います。このアプリはカードなどの情報を見ません。</p>`;
 }
 
 // ---------- 退職届 ----------
@@ -286,6 +301,7 @@ function viewSettings() {
       <option value="unknown" ${S.nextJob === 'unknown' ? 'selected' : ''}>まだ分からない</option></select></div>
     <div><div class="lt">会社に伝える期限</div><div class="muted">就業規則の「何日前までに伝える」</div><input type="number" id="st-notice" min="14" max="120" value="${S.noticeDays}"> 日前</div>
     ${canNotify() ? `<div><label><input type="checkbox" id="st-notify" ${S.notifyOn ? 'checked' : ''}> <span class="lt">期限の通知</span></label><div class="muted">やることの前日と当日の朝9時に知らせます</div></div>` : ''}
+    <div><div class="lt">言語 / Language</div><select id="st-lang"><option value="ja" selected>日本語</option><option value="en">English</option></select></div>
     <div><div class="lt">${PRICE_LABEL}</div><button class="s" data-sub="buy">できること</button></div>
     <div><div class="lt">データを全部消す</div><div class="muted">入れた内容はこの端末の中だけに保存し、外へ送りません。</div><button class="s" id="st-clear">全部消す</button></div>
   </div>
@@ -300,7 +316,21 @@ function viewSettings() {
 
 // ---------- 描く ----------
 const TITLES = { todo: 'やること', letter: '退職届・退職願', money: '失業保険の目安', settings: '設定' };
+function renderEn() {
+  document.documentElement.lang = 'en';
+  $('#title').textContent = sub && SUB_TITLES_EN[sub] ? SUB_TITLES_EN[sub] : TITLES_EN[tab];
+  const V = sub === 'buy' ? EN.viewBuy : sub === 'lump' ? EN.viewLump : sub === 'show' ? () => EN.viewShow(showId)
+    : { todo: EN.viewTodo, letter: EN.viewDocs, money: EN.viewMoney, settings: EN.viewSettings }[tab];
+  $('#view').innerHTML = V();
+  document.querySelectorAll('#tabs button').forEach((b) => { b.classList.toggle('on', b.dataset.tab === tab); b.textContent = TABS_EN[b.dataset.tab]; });
+  if (tab === 'letter' && !sub) drawLetterPreview();
+}
+const TABS_JA = { todo: 'やること', letter: '退職届', money: 'お金の目安', settings: '設定' };
 function render() {
+  if (lang() === 'en') return renderEn();
+  document.documentElement.lang = 'ja';
+  document.querySelectorAll('#tabs button').forEach((b) => { b.textContent = TABS_JA[b.dataset.tab]; });
+  if (sub === 'lump' || sub === 'show') sub = null;
   $('#title').textContent = sub === 'health' ? '健康保険の選び方' : sub === 'paid' ? '有給と最終出社日' : sub === 'buy' ? PRICE_LABEL : TITLES[tab];
   const V = sub === 'buy' ? viewBuy : { todo: viewTodo, letter: viewLetter, money: viewMoney, settings: viewSettings }[tab];
   $('#view').innerHTML = V();
@@ -314,6 +344,14 @@ document.addEventListener('click', async (ev) => {
   if (t.dataset.tab) { tab = t.dataset.tab; sub = null; render(); window.scrollTo(0, 0); return; }
   if (t.dataset.go) { tab = t.dataset.go; sub = null; render(); return; }
   if (t.dataset.sub !== undefined) { sub = t.dataset.sub || null; render(); window.scrollTo(0, 0); return; }
+  if (t.dataset.show) { sub = 'show'; showId = t.dataset.show; render(); window.scrollTo(0, 0); return; }
+  if (t.id === 'en-ob-go') {
+    const d = $('#en-ob-date').value; if (!d) { $('#en-ob-date').focus(); return; }
+    S.retireDate = d; S.en.plan = $('#en-ob-plan').value; S.en.departDate = $('#en-ob-depart').value || null;
+    S.en.visa = $('#en-ob-visa').value; S.paidLeft = num($('#en-ob-paid').value);
+    S.nextJob = S.en.plan === 'stay_job' ? 'next' : 'gap';
+    commit(); resync(); return;
+  }
   if (t.dataset.done) {
     const id = t.dataset.done;
     S.done = S.done.includes(id) ? S.done.filter((x) => x !== id) : [...S.done, id];
@@ -326,9 +364,9 @@ document.addEventListener('click', async (ev) => {
   }
   if (t.id === 'shop-buy') { await shop.buy(); resync(); return; }
   if (t.id === 'shop-restore') { await shop.restore(); resync(); return; }
-  if (t.id === 'ics') { await shareFile('退職のやること.ics', new TextEncoder().encode(toICS(timeline().items)), 'text/calendar'); return; }
+  if (t.id === 'ics') { await shareFile(lang() === 'en' ? 'quit-job-japan.ics' : '退職のやること.ics', new TextEncoder().encode(toICS(items())), 'text/calendar'); return; }
   if (t.id === 'lt-pdf') { t.disabled = true; try { await makeLetterPdf(); } finally { t.disabled = false; } return; }
-  if (t.id === 'st-clear') { if (confirm('入れた内容を全部消します。よろしいですか?')) { clearAll(); S = load(); tab = 'todo'; render(); } return; }
+  if (t.id === 'st-clear') { if (confirm(lang() === 'en' ? 'Delete everything you entered?' : '入れた内容を全部消します。よろしいですか?')) { clearAll(); S = load(); tab = 'todo'; render(); } return; }
   const seg = t.closest('.seg');
   if (seg && t.dataset.v) {
     const key = { 'lt-kind': 'kind', 'lt-mode': 'mode', 'lt-paper': 'paper' }[seg.id];
@@ -359,14 +397,23 @@ document.addEventListener('change', (ev) => {
     'lt-dept': () => { L.dept = el.value; }, 'lt-name': () => { L.name = el.value; },
     'lt-co': () => { L.company = el.value; }, 'lt-ct': () => { L.ceoTitle = el.value; },
     'lt-ceo': () => { L.ceo = el.value; }, 'lt-hon': () => { L.honorific = el.value; },
+    'st-lang': () => { S.lang = el.value; sub = null; },
+    'en-st-plan': () => { S.en.plan = el.value; S.nextJob = el.value === 'stay_job' ? 'next' : 'gap'; },
+    'en-st-depart': () => { S.en.departDate = el.value || null; },
+    'en-st-visa': () => { S.en.visa = el.value; },
+    'en-epi-m': () => { S.en.epiMonths = num(el.value); },
+    'en-epi-avg': () => { S.en.epiAvg = num(el.value); },
+    'en-np-m': () => { S.en.npMonths = num(el.value); },
+    'en-np-last': () => { S.en.npLast = el.value; },
   };
+  if (el.classList.contains('en-track')) { S.en.track = { ...(S.en.track || {}), [el.dataset.k]: el.value }; commit(); return; }
   if (el.classList.contains('mn-m')) { M.monthly[+el.dataset.i] = num(el.value); }
   else if (map[id]) map[id]();
   else return;
   // 健康保険の数字は「すべて使える版」だけ保存する(画面では使える)
   if (id.startsWith('hl-') && !unlocked()) { render(); return; }
   commit();
-  if (id.startsWith('st-') || id.startsWith('pd-') || id === 'lt-rd') resync();
+  if (id.startsWith('st-') || id.startsWith('en-st-') || id.startsWith('pd-') || id === 'lt-rd') resync();
 });
 
 shop.on(() => render());

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Japan pension refund calculator (Lump-sum Withdrawal Payment)</title><meta name="description" content="Rough estimate of the Japanese pension refund (dattai ichijikin) for Employees&#x27; Pension and National Pension, using the Japan Pension Service formula. Runs in your browser; nothing is sent.">
+<link rel="canonical" href="https://yurustudio.github.io/taishoku/en/pension-refund-calculator/"><meta name="theme-color" content="#1E88E5">
+<link rel="alternate" hreflang="en" href="https://yurustudio.github.io/taishoku/en/"><link rel="alternate" hreflang="ja" href="https://yurustudio.github.io/taishoku/">
+<meta property="og:title" content="Japan pension refund calculator (Lump-sum Withdrawal Payment)"><meta property="og:description" content="Rough estimate of the Japanese pension refund (dattai ichijikin) for Employees&#x27; Pension and National Pension, using the Japan Pension Service formula. Runs in your browser; nothing is sent."><meta property="og:type" content="website"><meta property="og:url" content="https://yurustudio.github.io/taishoku/en/pension-refund-calculator/">
+<meta property="og:image" content="https://yurustudio.github.io/taishoku/app/img/intro.jpg"><meta property="og:site_name" content="YURU Studio">
+<link rel="icon" href="../../app/img/icon.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Japan pension refund calculator (Lump-sum Withdrawal Payment)", "description": "Rough estimate of the Japanese pension refund (dattai ichijikin) for Employees' Pension and National Pension, using the Japan Pension Service formula. Runs in your browser; nothing is sent.", "inLanguage": "en", "url": "https://yurustudio.github.io/taishoku/en/pension-refund-calculator/"}</script>
+<style>
+:root{--b:#1E88E5;--bd:#1565C0;--bl:#E3F0FC;--line:#D9E6F5;--t:#1F2D3A;--s:#5B6B80}
+*{box-sizing:border-box}body{margin:0;color:var(--t);background:#F2F8FF;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans JP",sans-serif;line-height:1.7;font-size:17px}
+a{color:var(--bd)}
+header{background:var(--b);color:#fff}header a{color:#fff;text-decoration:none;display:flex;align-items:center;gap:10px;font-weight:700;padding:10px 16px;max-width:760px;margin:0 auto}
+header img{width:36px;height:36px;border-radius:8px}
+main{max-width:760px;margin:0 auto;padding:8px 16px 48px}
+.crumb{font-size:.85rem;color:var(--s);margin:8px 0}.crumb a{color:var(--s)}
+h1{font-size:1.6rem;line-height:1.35;margin:10px 0 14px}
+h2{font-size:1.15rem;color:var(--bd);border-bottom:3px solid var(--bl);padding-bottom:4px;margin:30px 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:12px 0}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line)}
+td,th{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}th{background:#F7FBFF}
+.note{background:#FFF6EA;border:1px solid #F7D2A3;border-radius:12px;padding:12px 14px;margin:14px 0}
+.go{display:block;text-align:center;background:var(--b);color:#fff!important;text-decoration:none;font-weight:700;font-size:1.1rem;border-radius:28px;padding:13px;margin:16px 0 6px}
+.go.alt{background:#fff;color:var(--bd)!important;border:2px solid var(--b)}
+.sub{color:var(--s);font-size:.9rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.grid a{display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-decoration:none;color:var(--t);font-weight:700}
+.grid a span{display:block;font-weight:400;color:var(--s);font-size:.88rem}
+label{display:block;margin:10px 0 2px;color:var(--s);font-size:.95rem}
+input{font-size:17px;padding:8px;border:1px solid var(--line);border-radius:8px;width:12em;max-width:100%}
+.big{font-size:1.7rem;font-weight:700;color:var(--bd)}
+.src{margin-top:32px;border-top:1px solid var(--line);padding-top:10px;font-size:.92rem}.src ul{padding-left:1.1em}
+footer{max-width:760px;margin:0 auto;padding:0 16px 40px;color:var(--s);font-size:.85rem}
+</style>
+<script>(window.goatcounter=window.goatcounter||{}).path=function(p){return location.host+p}</script>
+<script data-goatcounter="https://yuichinashima.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script src="/common/gc-events.js" async></script>
+</head><body>
+<header><a href=".././"><img src="../../app/img/icon.png" alt="">Quitting a job in Japan</a></header>
+<main><div class="crumb"><a href="../">Quitting a job in Japan</a> › Japan pension refund calculator (Lump-sum Withdrawal Payment)</div>
+<h1>Japan pension refund calculator</h1>
+<p>A rough estimate of the Lump-sum Withdrawal Payment (dattai ichijikin) from the official formula. Everything runs in your browser. Nothing you type is sent.</p>
+<div class="card">
+<b>Employees' Pension (kosei nenkin)</b> — most company workers
+<label for="em">Months covered</label><input id="em" type="number" min="0" inputmode="numeric" placeholder="e.g. 36">
+<label for="ea">Average monthly standard remuneration (yen)</label><input id="ea" type="number" min="0" inputmode="numeric" placeholder="e.g. 300000">
+<p class="sub">Close to your average monthly pay before tax, bonuses included. Your pension record shows the exact figure.</p>
+<b>National Pension (kokumin nenkin)</b> — months you paid yourself
+<label for="nm">Months paid</label><input id="nm" type="number" min="0" inputmode="numeric" placeholder="e.g. 8">
+<p class="sub">Uses the FY2026 premium (last payment between April 2026 and March 2027).</p>
+<div id="out" aria-live="polite"></div>
+</div>
+<div class="note">Rough estimate only. The Japan Pension Service decides the real amount from its records. The Employees' Pension refund is paid after income tax is withheld; part of it may be returned if a tax representative files a return for you (check with the National Tax Agency).</div>
+<div class="note"><b>Upcoming change.</b> A 2025 law (Act No. 74 of 2025) will raise the limit from 5 to 8 years and stop the refund while a re-entry permit is still valid. The start date is to be set by Cabinet Order within 4 years of the law, and was not fixed when we checked. This calculator uses the rules in effect now.</div>
+<h2>How it is calculated</h2>
+<p>Employees' Pension: average standard remuneration × payment rate. The payment rate is the insurance rate (18.3%) × 1/2 × a number based on your months, rounded to one decimal place. National Pension: the monthly premium of the fiscal year of your last payment × 1/2 × the same number.</p>
+<table><tr><th>Months covered</th><th>Number</th><th>Employees' Pension rate</th><th>National Pension (FY2026)</th></tr><tr><td>6–11</td><td>6</td><td>0.5</td><td>¥53,760</td></tr><tr><td>12–17</td><td>12</td><td>1.1</td><td>¥107,520</td></tr><tr><td>18–23</td><td>18</td><td>1.6</td><td>¥161,280</td></tr><tr><td>24–29</td><td>24</td><td>2.2</td><td>¥215,040</td></tr><tr><td>30–35</td><td>30</td><td>2.7</td><td>¥268,800</td></tr><tr><td>36–41</td><td>36</td><td>3.3</td><td>¥322,560</td></tr><tr><td>42–47</td><td>42</td><td>3.8</td><td>¥376,320</td></tr><tr><td>48–53</td><td>48</td><td>4.4</td><td>¥430,080</td></tr><tr><td>54–59</td><td>54</td><td>4.9</td><td>¥483,840</td></tr><tr><td>60+</td><td>60</td><td>5.5</td><td>¥537,600</td></tr></table>
+<p class="sub">Up to 60 months count when your last month is April 2021 or later. Each pension needs 6 months or more on its own.</p>
+<h2>Who can claim</h2>
+<ul><li>You do not have Japanese nationality.</li><li>You are no longer covered by the Japanese pension and no longer live in Japan.</li><li>You paid in for 6 months or more, and less than 10 years in total.</li><li>You claim within 2 years after you no longer have an address in Japan.</li></ul>
+<p>The claim form is on the Japan Pension Service English page. Read its list of attachments before you leave Japan.</p>
+<script>
+(function(){var f=function(m){m=Math.floor(+m||0);return m<6?0:Math.min(60,Math.floor(m/6)*6)};
+var y=function(n){return'¥'+Math.round(n).toLocaleString('en-US')};var started=false;
+function calc(){var em=+document.getElementById('em').value,ea=+document.getElementById('ea').value,nm=+document.getElementById('nm').value;
+if(!started&&(em||ea||nm)){started=true;try{window.goatcounter&&goatcounter.count({path:'tool-start-taishoku-en-calc',event:true})}catch(e){}}
+var h='',t=0,fe=f(em),fn=f(nm);
+if(em){if(!fe)h+='<p>Employees\' Pension: less than 6 months, no refund.</p>';else if(ea){var r=Math.round(0.183*0.5*fe*10)/10,a=Math.round(ea*r);t+=a;h+='<p>Employees\' Pension: <span class="big">'+y(a)+'</span><br><span class="sub">'+y(ea)+' × '+r+' (before income tax)</span></p>'}}
+if(nm){if(!fn)h+='<p>National Pension: less than 6 months, no refund.</p>';else{var b=17920*fn/2;t+=b;h+='<p>National Pension: <span class="big">'+y(b)+'</span><br><span class="sub">¥17,920 × 1/2 × '+fn+'</span></p>'}}
+if(t){h+='<p><b>Total (rough): '+y(t)+'</b></p>';try{window.goatcounter&&goatcounter.count({path:'tool-complete-taishoku-en-calc',event:true})}catch(e){}}
+document.getElementById('out').innerHTML=h}
+['em','ea','nm'].forEach(function(i){document.getElementById(i).addEventListener('change',calc)})})();
+</script><h2 id="get">Get the app (iPhone / Android)</h2>
+<p>The app turns these steps into a checklist with your own dates and reminds you before each deadline. Set your phone to English, or choose English in Settings.</p>
+<a class="go" href="https://apps.apple.com/app/id6844318641?pt=129523583&ct=web_taishoku_en_calc&mt=8" target="_blank" rel="noopener">iPhone: App Store</a>
+<a class="go alt" href="https://groups.google.com/g/AndroidClosedJP" target="_blank" rel="noopener">Android (test version): 1. join the test group</a>
+<a class="go alt" href="https://play.google.com/apps/testing/jp.taishoku.tetsuzuki" target="_blank" rel="noopener">Android (test version): 2. join the test and install</a>
+<p class="sub">Android is in closed testing on Google Play. Use the same Google account for the group and for Google Play. Or try it in your browser: <a href="../../app/?lang=en">browser version</a> (no reminders).</p><div class="src"><b>Sources (checked December 10, 2026)</b><ul><li><a href="https://www.nenkin.go.jp/international/english/japanese-system/benefit/payment.html" rel="noopener">Japan Pension Service: Lump-sum Withdrawal Payments (English)</a></li><li><a href="https://www.nenkin.go.jp/service/jukyu/seido/sonota-kyufu/dattai-ichiji/20150406.html" rel="noopener">Japan Pension Service: Lump-sum withdrawal system and amounts (Japanese, updated April 1, 2026)</a></li><li><a href="https://www.nenkin.go.jp/international/english/scene/leavejapan/index.html" rel="noopener">Japan Pension Service: Leave Japan (English)</a></li><li><a href="https://www.mhlw.go.jp/content/12401000/001592624.pdf" rel="noopener">MHLW: Summary of the 2025 pension reform law (Act No. 74 of 2025), Japanese</a></li></ul><p>Rules can change and some differ by city. Check with the office before you act.</p></div>
+</main>
+<footer>Not an official site of the Immigration Services Agency, the Japan Pension Service, Hello Work or any city hall. General information, not legal or tax advice.<br>
+<a href="../../privacy.html">Privacy policy (Japanese)</a> · <a href="https://yurustudio.github.io/taishoku/">日本語</a></footer>
+</body></html>
