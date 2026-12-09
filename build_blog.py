@@ -27,7 +27,7 @@ POSTS = [
 def banner(slug):
     """国試の記事だけ、iPhone の Safari で上に出る App Store のバナーを付ける(まとめ版ニガテ帳)。"""
     if slug.startswith('rinsho'):
-        return '<meta name="apple-itunes-app" content="app-id=6818536142">\n'
+        return '<meta name="apple-itunes-app" content="app-id=6818535389">\n'
     if slug.startswith(('kokushi', 'kaigo', 'kanri', 'shakai', 'kisotsu', 'seishin', 'pt-')):
         return '<meta name="apple-itunes-app" content="app-id=6818535389">\n'
     return ''
@@ -40,7 +40,7 @@ APP_URL = {
     'kanri': 'https://apps.apple.com/jp/app/id6818535389?ppid=21aa2359-6b3a-4735-b88f-b3416c976af5',
     'pt': 'https://apps.apple.com/jp/app/id6818535389?ppid=c66bda58-4649-4a61-8f7e-c97e17cb7081',
 }
-RINSHO_URL = 'https://apps.apple.com/jp/app/id6818536142'
+RINSHO_URL = 'https://apps.apple.com/jp/app/id6818535389'  # 12/9 臨床もまとめ版へ
 
 
 def app_box(slug):
@@ -52,7 +52,7 @@ def app_box(slug):
                 '<p>「ニガテ帳 臨床検査技師」で、第68回〜第72回の過去問を解けます。別冊の写真や図も画像で入っています。'
                 '間違えた問題は「苦手」として残り、2回続けて正解すると消えます。</p>'
                 f'<a class="ab-b" href="{RINSHO_URL}"><img src="/img/appstore-badge-ja.svg" alt="App Store からダウンロード" width="120" height="44"></a>'
-                f'<p class="ab-u"><a href="{RINSHO_URL}">apps.apple.com/jp/app/id6818536142</a></p>'
+                f'<p class="ab-u"><a href="{RINSHO_URL}">apps.apple.com/jp/app/id6818535389</a></p>'
                 '<p class="ab-a">Android 版は準備中です。</p>'
                 '<p class="ab-tm">Apple、Apple のロゴは、米国およびその他の国や地域で登録された Apple Inc. の商標です。App Store は Apple Inc. のサービスマークです。</p>'
                 '</aside>' + chr(10))

@@ -15,7 +15,7 @@ UPDATED = "2026-10-07"
 UPDATED_JA = "2026年10月7日"
 
 APP_MULTI = "https://apps.apple.com/jp/app/id6818535389"
-APP_RINSHO = "https://apps.apple.com/jp/app/id6818536142"
+APP_RINSHO = "https://apps.apple.com/jp/app/id6818535389"  # 12/9 臨床の単体は販売停止。まとめ版(臨床の完全版あり)へ
 # 試験ごとの専用ページ(カスタムプロダクトページ)。承認されたものだけ。写真と説明がその試験だけになる
 APP_CPP = {
     "kaigo": APP_MULTI + "?ppid=a40c3453-5460-4911-b67d-c67c16387fc0",
@@ -736,7 +736,7 @@ def itunes_banner(url):
     臨床検査技師は単体のアプリ、ほかはまとめ版。古文・禁煙などのページはアプリが App Store に無いので付けない。"""
     if "/exam/" not in url and "/q/" not in url:
         return ""
-    app = "6818536142" if "rinsho" in url else "6818535389"
+    app = "6818535389"  # 12/9 臨床もまとめ版へ
     return f'\n<meta name="apple-itunes-app" content="app-id={app}">'
 
 
@@ -1066,7 +1066,7 @@ def hub_page():
 </ul></section>""")
     out.append("""<section><h2>ニガテ帳について</h2>
 <p>間違えた問題が残り、日を空けて2回続けて正解すると消える、国家試験の過去問アプリです。どの試験も直近1回分はすぐに解けて、それより前の回は完全版で解けます。広告はなく、アカウント登録も要りません。iPhone では「ニガテ帳」で看護師・管理栄養士・介護福祉士・社会福祉士・精神保健福祉士・理学療法士を、「ニガテ帳 臨床検査技師」で臨床検査技師を公開中です。Android 版は Google Play で公開中です(臨床検査技師を除く6試験のまとめ版)。</p>
-<div class="btns"><span class="nc-ios" style="display:inline-flex;flex-direction:column;font-size:13px">ニガテ帳(6試験)<a class="as-b" href="https://apps.apple.com/jp/app/id6818535389">""" + AS_BADGE + """</a></span><span class="nc-ios" style="display:inline-flex;flex-direction:column;font-size:13px">臨床検査技師<a class="as-b" href="https://apps.apple.com/jp/app/id6818536142">""" + AS_BADGE + """</a></span><a class="btn ghost nc-and" href="https://play.google.com/store/apps/details?id=jp.nigatecho.kanrieiyoushi">ニガテ帳 Google Play</a></div>
+<div class="btns"><span class="nc-ios" style="display:inline-flex;flex-direction:column;font-size:13px">ニガテ帳(6試験)<a class="as-b" href="https://apps.apple.com/jp/app/id6818535389">""" + AS_BADGE + """</a></span><span class="nc-ios" style="display:inline-flex;flex-direction:column;font-size:13px">臨床検査技師<a class="as-b" href="https://apps.apple.com/jp/app/id6818535389">""" + AS_BADGE + """</a></span><a class="btn ghost nc-and" href="https://play.google.com/store/apps/details?id=jp.nigatecho.kanrieiyoushi">ニガテ帳 Google Play</a></div>
 </section>
 <section><h2>このページについて</h2><p class="disc">個人(YURU)の制作物で、厚生労働省および社会福祉振興・試験センターとは関係ありません。受験の手続きは、必ず公式の案内で確かめてください。</p></section>""")
     out.append(ADMAX + "\n" + NC_ASSETS + "\n</main>")
