@@ -211,5 +211,8 @@ $('#buy').addEventListener('click', () => passAction(passBuy));
 $('#restore').addEventListener('click', () => passAction(passRestore));
 passListen(() => { if (!$('[data-scr=result]').hidden) renderResult(); });
 
-passSetup().then(where => { $('#buyMsg').textContent = where === 'native' ? '' : WHY[where]; });
+passSetup().then(where => {
+  if (where === 'web') { $('#buyMsg').innerHTML = 'ブラウザ版ではひらけません。アプリ版でひらけます。 <a href="../get/">アプリ版の入れ方 ›</a>'; return; }
+  $('#buyMsg').textContent = where === 'native' ? '' : WHY[where];
+});
 show('home');

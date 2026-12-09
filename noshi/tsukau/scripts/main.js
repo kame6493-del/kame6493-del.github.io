@@ -220,7 +220,7 @@ function renderRuler() {
 function renderPaywall() {
   const head = '<p>中袋・封筒・連名は「すべて使える版」(買い切り)で使えます。外包みの表書きと名前は、このままなぞれます。</p>';
   let body;
-  if (purchase.state === UNLOCK_STATE.WEB) body = '<p class="small">ブラウザ版では購入できません。アプリ版で使えます。</p>';
+  if (purchase.state === UNLOCK_STATE.WEB) body = '<p class="small">ブラウザ版では購入できません。アプリ版で使えます。 <a href="../get/">アプリ版の入れ方 ›</a></p>';
   else if (purchase.state === UNLOCK_STATE.NO_KEY) body = '<p class="small">購入の準備をしています。</p>';
   else if (purchase.state === UNLOCK_STATE.LOADING) body = '<p class="small">読み込んでいます…</p>';
   else body = `<button type="button" class="primary" data-a="buy"${purchase.canBuy ? '' : ' disabled'}>すべて使える版にする${purchase.price ? '(' + esc(purchase.price) + ')' : ''}</button><button type="button" class="text-link center-block" data-a="restore">購入を戻す</button>`;
