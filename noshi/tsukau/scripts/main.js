@@ -180,7 +180,13 @@ function bindInputs() {
   $('#back').onclick = back;
   $('#toPreview').onclick = () => { show('preview'); renderPreview(); };
   $('#sobaBtn').onclick = () => { show('soba'); renderSobaTable(); };
-  $('#paywall').onclick = e => { const a = e.target.dataset.a; if (a === 'buy') purchase.buy(); if (a === 'restore') purchase.restore(); };
+  $('#paywall').onclick = onPaywallClick;
+  $('#sheetPaywall').onclick = onPaywallClick;
+  $('#menuBtn').onclick = openSheet;
+  $('#unlockHomeBtn').onclick = openSheet;
+  $('#sheet').querySelector('[data-a=close]').onclick = closeSheet;
+  $('#sheet').querySelector('[data-a=calib]').onclick = () => { closeSheet(); openCalib(); };
+  $('#sheet').querySelector('[data-a=soba]').onclick = () => { closeSheet(); show('soba'); renderSobaTable(); };
   $('#sobaRel').onchange = renderSoba;
   $('#sobaAge').onchange = renderSoba;
   $('#traceBtn').onclick = async () => {
@@ -217,15 +223,39 @@ function renderRuler() {
   $('#ruler').hidden = !cal.calibrated;
 }
 
-function renderPaywall() {
-  const head = '<p>中袋・封筒・連名は「すべて使える版」(買い切り)で使えます。外包みの表書きと名前は、このままなぞれます。</p>';
+// 購入の枠。見本の画面(鍵のついたタブ)と、右上の ⋮・はじめの画面のボタンから開く枠の2か所に同じ中身を出す
+function paywallHtml(inSheet) {
+  if (purchase.owned) {
+    return '<p>すべて使える版になっています。中袋・封筒・連名・会社名が使えます。</p>'
+      + (purchase.state === UNLOCK_STATE.READY ? '<button type="button" class="text-link center-block" data-a="restore">購入を戻す</button>' : '')
+      + (purchase.message ? `<p class="small">${esc(purchase.message)}</p>` : '');
+  }
+  const head = inSheet
+    ? '<p>中袋の表・中袋の裏・封筒・連名(3人まで)・会社名が使えるようになります。買い切りで、続けての支払いはありません。外包みの表書きと名前は、買わなくてもなぞれます。</p>'
+    : '<p>中袋・封筒・連名は「すべて使える版」(買い切り)で使えます。外包みの表書きと名前は、このままなぞれます。</p>';
   let body;
-  if (purchase.state === UNLOCK_STATE.WEB) body = '<p class="small">ブラウザ版では購入できません。アプリ版で使えます。 <a href="../get/">アプリ版の入れ方 ›</a></p>';
+  if (purchase.state === UNLOCK_STATE.WEB) body = '<p class="small">ブラウザ版では購入できません。アプリ版で使えます。 <a href="../apuri/">アプリ版の入れ方 ›</a></p>';
   else if (purchase.state === UNLOCK_STATE.NO_KEY) body = '<p class="small">購入の準備をしています。</p>';
   else if (purchase.state === UNLOCK_STATE.LOADING) body = '<p class="small">読み込んでいます…</p>';
+  else if (purchase.failed) body = `<p class="small">ストアの品を読み込めませんでした。通信のよい所で、もう一度お試しください。</p><button type="button" class="primary" data-a="reload"${purchase.busy ? ' disabled' : ''}>${purchase.busy ? '読み込んでいます…' : 'もう一度読み込む'}</button><button type="button" class="text-link center-block" data-a="restore">購入を戻す</button>`;
   else body = `<button type="button" class="primary" data-a="buy"${purchase.canBuy ? '' : ' disabled'}>すべて使える版にする${purchase.price ? '(' + esc(purchase.price) + ')' : ''}</button><button type="button" class="text-link center-block" data-a="restore">購入を戻す</button>`;
-  $('#paywall').innerHTML = head + body + (purchase.message ? `<p class="small">${esc(purchase.message)}</p>` : '');
+  return head + body + (purchase.message ? `<p class="small">${esc(purchase.message)}</p>` : '');
 }
+function renderPaywall() {
+  $('#paywall').innerHTML = paywallHtml(false);
+  $('#sheetPaywall').innerHTML = paywallHtml(true);
+  const entry = $('#unlockHomeBtn');
+  entry.classList.toggle('is-owned', purchase.owned);
+  entry.innerHTML = purchase.owned ? 'すべて使える版になっています <span aria-hidden="true">›</span>' : '中袋・封筒・連名は <b>すべて使える版</b> <span aria-hidden="true">›</span>';
+}
+function onPaywallClick(e) {
+  const a = e.target.closest('[data-a]'); if (!a) return;
+  if (a.dataset.a === 'buy') purchase.buy();
+  if (a.dataset.a === 'restore') purchase.restore();
+  if (a.dataset.a === 'reload') purchase.reload();
+}
+function openSheet() { renderPaywall(); $('#sheet').hidden = false; $('#sheet').scrollTop = 0; }
+function closeSheet() { $('#sheet').hidden = true; }
 
 purchase.subscribe(() => { renderPaywall(); renderForm(); renderPreview(); });
 renderOccasions();

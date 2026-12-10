@@ -37,7 +37,7 @@ export class Unlock {
     this.cap = cap; this.config = (config && config.unlock) || {}; this.storage = storage;
     this.owned = storage ? readSaved(storage) : false;
     this.state = LOADING; this.price = ''; this.busy = false; this.message = '';
-    this.pkg = null; this.listeners = new Set();
+    this.pkg = null; this.failed = false; this.configured = false; this.listeners = new Set();
   }
   get platform() { return nativePlatform(this.cap); }
   get plugin() { return this.cap && this.cap.Plugins && this.cap.Plugins.Purchases; }
@@ -51,13 +51,30 @@ export class Unlock {
     const key = platform && this.config.keys && this.config.keys[platform];
     if (!platform || !this.plugin) { this.state = WEB; this.notify(); return; }
     if (!key) { this.state = NO_KEY; this.notify(); return; }
-    try {
-      await this.plugin.configure({ apiKey: key });
-      this.pkg = pickLifetime(await this.plugin.getOfferings());
-      this.price = (this.pkg && this.pkg.product && this.pkg.product.priceString) || '';
-      this.setOwned(hasEntitlement(await this.plugin.getCustomerInfo(), this.config.entitlement));
-    } catch (e) { /* 通信できない時は、前に覚えた値のまま */ }
+    try { await this.plugin.configure({ apiKey: key }); this.configured = true; } catch (e) { this.configured = false; }
+    await this.loadProduct();
+    try { this.setOwned(hasEntitlement(await this.plugin.getCustomerInfo(), this.config.entitlement)); } catch (e) { /* 通信できない時は、前に覚えた値のまま */ }
     this.state = READY; this.notify();
+  }
+
+  // ストアの品を読む。読めなかった時は failed を立てて、画面に「もう一度」を出す(黙って押せないボタンにしない)
+  async loadProduct() {
+    try {
+      if (!this.configured) {
+        const key = this.config.keys && this.config.keys[this.platform];
+        await this.plugin.configure({ apiKey: key }); this.configured = true;
+      }
+      this.pkg = pickLifetime(await this.plugin.getOfferings());
+    } catch (e) { this.pkg = null; }
+    this.price = (this.pkg && this.pkg.product && this.pkg.product.priceString) || '';
+    this.failed = !this.pkg;
+  }
+
+  // 「もう一度」のボタンから
+  reload() {
+    if (this.state !== READY || this.busy) return;
+    this.busy = true; this.message = ''; this.notify();
+    return this.loadProduct().finally(() => { this.busy = false; this.notify(); });
   }
 
   async run(job) {
