@@ -131,9 +131,12 @@ function amountIn(line) {
 export function parseMynaScreen(text) {
   const lines = String(text || '').split('\n').map(s => s.trim()).filter(Boolean);
   const res = { annual: null, period: '', sums: [], entries: [] };
-  let inAnnual = false;
+  let inAnnual = false, ym = null;
   lines.forEach((l, i) => {
     const t = l.replace(/\s+/g, '');
+    // 明細の画面は月ごとに「2026年6月」の見出しがある。スクロールして撮った長い画像では月が何回も変わる(12/10)
+    const hm = N(t).match(/^(20\d{2})年(\d{1,2})月(?:診療分|分)?$/);
+    if (hm && +hm[2] >= 1 && +hm[2] <= 12) { ym = { year: +hm[1], month: +hm[2] }; return; }
     if (/年間の合計/.test(t)) inAnnual = true;
     else if (/医療費の合計/.test(t)) inAnnual = false;
     const pm = N(t).match(/(20\d{2})年(\d{1,2})月から(20\d{2})年(\d{1,2})月/);
@@ -147,7 +150,7 @@ export function parseMynaScreen(text) {
       // 明細(病院ごと)。名前は上の数行から探す
       for (let k = i - 1; k >= Math.max(0, i - 3); k--) {
         const name = lines[k].replace(/[\s|｜_]+/g, '').replace(/[(（][^)）]*[)）]?$/, '');
-        if (name.length >= 2 && !NOT_PAYEE.test(name) && (PLACE.test(lines[k]) || k === i - 1)) { res.entries.push({ payee: name.slice(0, 20), amount: v }); break; }
+        if (name.length >= 2 && !NOT_PAYEE.test(name) && (PLACE.test(lines[k]) || k === i - 1)) { res.entries.push(ym ? { payee: name.slice(0, 20), amount: v, year: ym.year, month: ym.month } : { payee: name.slice(0, 20), amount: v }); break; }
       }
     } else {
       res.sums.push({ amount: v, annual: inAnnual });

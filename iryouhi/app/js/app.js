@@ -25,7 +25,7 @@ const NTA = {
 };
 const CAT_ICON = { shinryo: I.stetho, iyakuhin: I.pill, kaigo: I.care, sonota: I.plusBox };
 const CAT_LABEL = { shinryo: '診療・治療', iyakuhin: '医薬品購入', kaigo: '介護保険<br>サービス', sonota: 'その他の<br>医療費' };
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 
 let D = load();
 const P = createPurchase();
@@ -516,8 +516,8 @@ function vMyna() {
       <div class="field" style="margin-top:8px"><label for="m-hoten">補てんされる金額</label><div class="box"><input id="m-hoten" type="text" inputmode="numeric" value="${toInt(m.hoten) ? yen(m.hoten) : ''}" placeholder="0"><span class="unit">円</span></div></div>
       <p class="note">医療費控除の明細書の「1 医療費通知に記載された事項」の(3)にあたります。</p></details>
     ${each ? '' : `<button class="btn" data-act="myna-save">保存する</button>`}
-    <button class="btn sub small" data-act="myna-shot">${I.image} スクリーンショットから読む</button>
-    <p class="note">マイナポータルの医療費通知情報の画面を撮った画像から、金額と病院名の候補を出します(端末の中で読みます)。読み違いがあるので、必ず画面と見比べてください。</p>
+    <button class="btn sub small" data-act="myna-shot">${I.image} スクリーンショットから読む(何枚でも)</button>
+    <p class="note">マイナポータルの医療費通知情報の画面を撮った画像から、金額・病院名・月の候補を出します。月ごとの画面を何枚かまとめて選んでも、スクロールして撮った縦に長い画像でも読めます。画像はこの端末の中で読み、外へ送りません。読み違いがあるので、必ず画面と見比べてください。</p>
     <div class="sumgrid">
       <div><span>マイナポータルの分</span><b>${yen(tt.mynaNet)} 円</b></div>
       <div><span>アプリの領収書の分</span><b>${yen(tt.appNet)} 円</b></div>
@@ -530,6 +530,7 @@ function vMyna() {
     <div class="card blue"><h3>${I.info}知っておくこと</h3>
       <p class="note">・毎月11日ごろに前々月の診療分が足されます。確定申告用の1年分は、例年2月9日ごろにまとめて取れるようになります(マイナポータル よくある質問)。</p>
       <p class="note">・医療費通知には前の年に払った分が載っていることがあります。明細書には「その年中に実際に支払った額」を書きます(国税庁 医療費控除の明細書)。</p>
+      <p class="note">・スクリーンショットから読んだ数字は、入れる手間を減らすための目安です。マイナポータルの画面や PDF は医療費通知の原本ではなく、申告で医療費通知として使えるのは e-Tax の手続きの中で取る XML のデータです(国税庁 No.1119・マイナポータル よくある質問 4998。2026年12月に確認)。</p>
       <p class="note">・e-Tax の確定申告書等作成コーナーでは、マイナポータル連携でこの分を自動で入れられます。その時は、ここの数字は目安の確かめに使ってください。</p>
       <p class="note">・アプリの Excel(医療費集計フォーム)は「2 医療費(上記1以外)の明細」の分です。マイナポータルの分は入りません。</p>
       <a class="link" href="${NTA.q1119}" target="_blank" rel="noopener">国税庁 No.1119 医療費控除に関する手続について</a></div>
@@ -555,15 +556,28 @@ function overlapsSheet() {
     ${recs.map(r => { const o = ov.get(r.id); return `<div class="ov-row"><div><b>${esc(r.payee)}</b><small>${esc(r.date)}・${yen(r.amount)}円</small><small>マイナポータル: ${esc(o.payee)}${o.month ? `・${o.month}月` : ''}・${yen(o.amount)}円</small></div><div class="ov-btns"><button class="outline-btn" data-act="edit" data-id="${r.id}">開く</button><button class="outline-btn" data-act="ov-ok" data-id="${r.id}">別の支払い</button></div></div>`; }).join('') || '<div class="empty">ありません</div>'}
     <button class="link" data-act="close">閉じる</button>`);
 }
+// 読んだ候補を1件足す。月は画面の「2026年6月」の見出しから。読めなかった物はシートで選んだ月。同じ病院・月・金額は足さない。
+function addShotEntry(m, e) {
+  const sel = $('#s-shm') ? $('#s-shm').value : '';
+  const mm = e.month || (sel ? +sel : '');
+  if (m.entries.some(x => x.payee === e.payee && toInt(x.amount) === e.amount && String(x.month || '') === String(mm) && (x.personId || '') === (D.currentPerson || ''))) return false;
+  m.entries.push({ id: uid(), payee: e.payee, amount: e.amount, month: mm, personId: D.currentPerson });
+  return true;
+}
 function mynaShotSheet(res) {
   S._mynaShot = res;
   const ann = res.annual;
+  const noMonth = res.entries.some(e => !e.month), other = res.entries.filter(e => e.year && e.year !== D.year).length;
+  const sumE = res.entries.filter(e => !(e.year && e.year !== D.year)).reduce((t, e) => t + e.amount, 0);
   sheet(`<h3>読み取った候補</h3>
     <p class="note">画像の中の文字を、この端末の中で読みました。必ずマイナポータルの画面と見比べて、合っている物だけ使ってください。</p>
     ${res.period ? `<p class="note">対象期間: ${esc(res.period)}</p>` : ''}
     ${ann != null ? `<div class="ov-row"><div><b>合計の窓口負担相当額</b><small>${yen(ann)}円</small></div><div class="ov-btns"><button class="outline-btn" data-act="shot-total">年間の合計に入れる</button></div></div>` : ''}
-    ${res.entries.length ? `<div class="sec-title">病院ごとの金額</div>${res.entries.map((e, i) => `<div class="ov-row"><div><b>${esc(e.payee)}</b><small>${yen(e.amount)}円</small></div><div class="ov-btns"><button class="outline-btn" data-act="shot-entry" data-i="${i}">足す</button></div></div>`).join('')}
-      <div class="field"><label for="s-shm">この画面の月</label><div class="box"><select id="s-shm"><option value="">分からない・1年分</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join('')}</select></div></div>` : ''}
+    ${res.files > 1 ? `<p class="note">${res.files}枚の画像を読みました${res.failed ? `(${res.failed}枚は読めませんでした)` : ''}。</p>` : ''}
+    ${res.entries.length ? `<div class="sec-title">病院ごとの金額(${res.entries.length}件)</div>${res.entries.map((e, i) => `<div class="ov-row"><div><b>${esc(e.payee)}</b><small>${e.month ? `${e.year && e.year !== D.year ? `${e.year}年` : ''}${e.month}月・` : ''}${yen(e.amount)}円${e.year && e.year !== D.year ? '(今の年と違う年の分)' : ''}</small></div><div class="ov-btns"><button class="outline-btn" data-act="shot-entry" data-i="${i}">足す</button></div></div>`).join('')}
+      ${noMonth ? `<p class="note">月が読めなかった分は、下で月を選んだ時だけまとめて足します。</p><div class="field"><label for="s-shm">月が読めなかった分の月</label><div class="box"><select id="s-shm"><option value="">分からない・1年分</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}月</option>`).join('')}</select></div></div>` : ''}
+      <button class="btn" data-act="shot-all">${D.year}年の分をまとめて足す(${yen(sumE)}円)</button>
+      ${other ? `<p class="note">${D.year}年と違う年の分(${other}件)は、まとめて足す時に外します。明細書には、その年に実際に払った額を書きます。</p>` : ''}` : ''}
     ${ann == null && !res.entries.length ? '<div class="empty">金額を見つけられませんでした。画面の「年間の合計」か、病院ごとの明細が写るように撮って、もう一度お試しください。手で入れることもできます。</div>' : ''}
     <button class="link" data-act="close">閉じる</button>`);
 }
@@ -827,22 +841,39 @@ document.addEventListener('click', async e => {
   if (a === 'ov-ok') { const r = D.records.find(x => x.id === ds.id); if (r) { r.notInMyna = true; persist(); } render(); return overlapsSheet(); }
   if (a === 'myna-shot') {
     const m = myna(); readMynaFields(m); setMyna(m);
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
     inp.onchange = async () => {
-      const f = inp.files[0]; if (!f) return;
-      sheet('<h3>文字を読んでいます</h3><div class="reading"><i class="spin"></i>この端末の中で読んでいます。はじめての時は少しかかります。</div>');
-      try { const { readText } = await import('./ocr.js'); const text = await readText(f); mynaShotSheet(parseMynaScreen(text)); }
-      catch (err) { closeSheet(); toast('読めませんでした。手で入れてください'); }
+      const fs = [...(inp.files || [])].slice(0, 24); if (!fs.length) return;
+      const res = { annual: null, period: '', sums: [], entries: [], files: fs.length, failed: 0 };
+      try {
+        const { readTextLong } = await import('./ocr.js');
+        for (let i = 0; i < fs.length; i++) {
+          sheet(`<h3>文字を読んでいます</h3><div class="reading"><i class="spin"></i>この端末の中で読んでいます(${i + 1}/${fs.length}枚目)。はじめての時と、縦に長い画像は少しかかります。</div>`);
+          try {
+            const r = parseMynaScreen(await readTextLong(fs[i]));
+            if (res.annual == null && r.annual != null) res.annual = r.annual;
+            if (!res.period && r.period) res.period = r.period;
+            res.entries.push(...r.entries);
+          } catch (err) { res.failed++; }
+        }
+        mynaShotSheet(res);
+      } catch (err) { closeSheet(); toast('読めませんでした。手で入れてください'); }
     };
     inp.click(); return;
   }
   if (a === 'shot-total') { const m = myna(); m.mode = 'total'; m.total = S._mynaShot.annual; setMyna(m); closeSheet(); toast('年間の合計に入れました。画面と見比べてください'); return render(); }
   if (a === 'shot-entry') {
-    const e = S._mynaShot.entries[+ds.i]; const mm = $('#s-shm') ? $('#s-shm').value : '';
+    const e = S._mynaShot.entries[+ds.i];
     const m = myna(); m.mode = 'each'; m.entries = m.entries || [];
-    if (m.entries.some(x => x.payee === e.payee && toInt(x.amount) === e.amount && String(x.month || '') === String(mm ? +mm : ''))) { toast('同じ物がもう入っています'); return; }
-    m.entries.push({ id: uid(), payee: e.payee, amount: e.amount, month: mm ? +mm : '', personId: D.currentPerson }); setMyna(m);
-    b.disabled = true; b.textContent = '足しました'; render(); return;
+    if (!addShotEntry(m, e)) { toast('同じ物がもう入っています'); return; }
+    setMyna(m); b.disabled = true; b.textContent = '足しました'; render(); return;
+  }
+  if (a === 'shot-all') {
+    const m = myna(); m.mode = 'each'; m.entries = m.entries || [];
+    // 月が読めなかった明細は、月を選んだ時だけ足す(ChatGPT 12/10「月が不明な明細は確かめるまで足さない」)。年間の合計はここでは足さない(別のボタン)
+    let n = 0, same = 0, nom = 0; const sel = $('#s-shm') ? $('#s-shm').value : '';
+    S._mynaShot.entries.forEach(e => { if (e.year && e.year !== D.year) return; if (!e.month && !sel) { nom++; return; } if (addShotEntry(m, e)) n++; else same++; });
+    setMyna(m); closeSheet(); toast(`${n}件足しました${same ? `(同じ物 ${same}件は足していません)` : ''}${nom ? `。月が分からない${nom}件は、月を選んでから1件ずつ足してください` : ''}。画面と見比べてください`); return render();
   }
   // 控除額の目安
   if (a === 'torikumi') { const v = selfMed(); readCompareFields(v); v.torikumi = !v.torikumi; setSelfMed(v); return render(); }
