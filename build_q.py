@@ -75,7 +75,7 @@ def label(q):
 def app_cta(name, state, key=""):
     """問題の下(関連の問題の後、広告の前)に置く案内。値段と「無料」の字は書かない"""
     if state == "rinsho_live":
-        txt = "「ニガテ帳 臨床検査技師」(iPhone)で、臨床検査技師の過去問を解けます。"
+        txt = "「ニガテ帳」(iPhone・Android)で、臨床検査技師の過去問を解けます。"
     elif state == "multi_live":
         txt = f"「ニガテ帳」(iPhone・Android)で、{name}の過去問を解けます。"
     else:

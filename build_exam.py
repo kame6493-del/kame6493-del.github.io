@@ -28,7 +28,7 @@ APP_CPP = {
 
 # Android はまとめ版が Google Play の製品版(2026-10-25〜)。臨床検査技師の Android 単体は出さない(まとめ版にまとめる予定、2026-10-30)
 PLAY_MULTI = "https://play.google.com/store/apps/details?id=jp.nigatecho.kanrieiyoushi"
-PLAY_RINSHO = ""
+PLAY_RINSHO = PLAY_MULTI  # 12/12 まとめ版の Android 製品版に臨床検査技師が入っている(Play の説明で確認)
 PLAY_KAIGO = PLAY_MULTI
 TESTER_GROUP = "https://groups.google.com/g/nigatecho-testers"
 
