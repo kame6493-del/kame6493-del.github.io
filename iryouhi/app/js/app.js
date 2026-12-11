@@ -434,14 +434,14 @@ function vGetApp() {
   const r = S.buyReason;
   const top = { limit: `記録が${FREE_LIMIT}件になりました`, xlsx: 'Excel の書き出しはアプリ版で', person: '家族の分はアプリ版で' }[r];
   const heading = { limit: '家族の分も、1年分も、アプリで', xlsx: '集計フォームの書き出しはアプリで', person: '家族の分も、アプリでまとめられます' }[r] || '家族の分も、1年分も、アプリで';
-  const sub = r === 'limit' ? `ブラウザ版で記録できるのは、本人の分の${FREE_LIMIT}件までです。アプリ版は年額プランか買い切りの購入で、次の3つが使えるようになります。`
-    : 'ブラウザ版で使えるのは、本人の分の記録だけです。アプリ版は年額プランか買い切りの購入で、次の3つが使えるようになります。';
+  const sub = r === 'limit' ? `ブラウザ版で記録できるのは、本人の分の${FREE_LIMIT}件までです。アプリ版で購入すると、次の3つが使えるようになります。`
+    : 'ブラウザ版で使えるのは、本人の分の記録だけです。アプリ版で購入すると、次の3つが使えるようになります。';
   const feats = [['件数の制限なし', '1年分、家族全員の領収書を記録できます', I.infinity], ['家族の追加', '人ごとに分けて合計できます', I.family], ['国税庁の集計フォーム(Excel)の書き出し', '医療費集計フォームと同じ並びで書き出せます', I.excel]];
   return `${bar('アプリ版のご案内', { back: S.back || 'home' })}${top ? `<div class="ga-top">${esc(top)}</div>` : ''}<div class="body getapp" style="--ga:var(--main);--ga-bg:var(--panel)">
     <img class="buy-art" src="img/buy_art.png" alt="">
     ${getAppHTML(CFG.get || {}, { heading, sub, features: feats, qr: 'img/qr_get.png' })}
     <div class="card blue"><p>ブラウザ版の記録は、このブラウザの中に残ります。アプリ版へは、設定の「バックアップ」で書き出したファイルを読み込んで移せます。</p></div>
-    <p class="note">アプリ版は年額プラン(自動更新)と買い切りから選べます。どちらも広告なし。医療費控除の対象かどうかの判断はしません。</p>
+    <p class="note">買い方は、Android 版は年額プラン(自動更新)か買い切り、iPhone・iPad 版は買い切りです(iPhone・iPad の年額プランは準備中)。どちらも広告なし。医療費控除の対象かどうかの判断はしません。</p>
   </div>`;
 }
 

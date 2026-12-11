@@ -64,7 +64,7 @@ import { I } from '../app/js/icons.js';
 const cfg = (window.IR_CONFIG || {}).get || {};
 injectGetAppCss();
 const el = document.getElementById('ga');
-el.innerHTML = '<img class="ga-art" src="../app/img/buy_art.png" alt="">' + getAppHTML(cfg, { heading: '家族の分も、1年分も、アプリで', sub: 'ブラウザ版で記録できるのは、本人の分の20件までです。アプリ版は年額プラン(自動更新)か買い切りの購入で、次の3つが使えるようになります。どちらも使える機能は同じです。',
+el.innerHTML = '<img class="ga-art" src="../app/img/buy_art.png" alt="">' + getAppHTML(cfg, { heading: '家族の分も、1年分も、アプリで', sub: 'ブラウザ版で記録できるのは、本人の分の20件までです。アプリ版で購入すると、次の3つが使えるようになります。買い方は、Android 版は年額プラン(自動更新)か買い切り(どちらも使える機能は同じ)、iPhone・iPad 版は買い切りです(iPhone・iPad の年額プランは準備中)。',
   features: [['件数の制限なし', '1年分、家族全員の領収書を記録できます', I.infinity], ['家族の追加', '人ごとに分けて合計できます', I.family], ['国税庁の集計フォーム(Excel)の書き出し', '医療費集計フォームと同じ並びで書き出せます', I.excel]], qr: '../app/img/qr_get.png' });
 wireGetApp(el, cfg);
 </script></body></html>
