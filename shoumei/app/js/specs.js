@@ -38,7 +38,7 @@ export const USAGES = [
   {
     id: 'resume', name: '履歴書', sub: '就活・転職・アルバイト', group: 'main',
     h: 40, w: 30, head: { min: 25, max: 29, guide: true }, top: { min: 3, max: 6, guide: true },
-    expire: '決まりなし(3か月以内の物が多く使われる)', bgEdit: 'ok',
+    expire: '決まりなし(3か月以内が多い)', bgEdit: 'ok',
     rules: ['厚生労働省の履歴書様式例の写真欄は 縦36〜40mm・横24〜30mm', '胸から上、正面', '顔の大きさや背景に公的な決まりはない'],
     note: '顔の大きさと余白は公的な決まりがないため、目安で合わせます。',
     src: [['厚生労働省 履歴書様式例', 'https://www.mhlw.go.jp/content/11600000/04.pdf']],
