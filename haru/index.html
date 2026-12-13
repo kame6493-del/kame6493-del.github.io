@@ -55,6 +55,8 @@
   body { display: flex; align-items: center; justify-content: center; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   canvas { display: block; image-rendering: auto; }
 </style>
+<script>/* 1214gc 計測の穴の直し: このブラウザ版のページに GoatCounter が入っていなかった(ほかのページは入っている)。ページの表示とストアのボタンの押下(common/gc-events.js の click-ios / click-play)を数える。github.io の時だけ動かし、アプリの中では数えない */
+if(/\.github\.io$/.test(location.hostname)){(window.goatcounter=window.goatcounter||{}).path=function(p){return location.host+p};['//gc.zgo.at/count.js','/common/gc-events.js'].forEach(function(s,i){var e=document.createElement('script');e.async=true;e.src=s;if(!i)e.setAttribute('data-goatcounter','https://yuichinashima.goatcounter.com/count');document.head.appendChild(e)})}</script>
 </head>
 <body>
 <canvas id="c" aria-label="ハルの冒険 ゲーム画面"></canvas>
