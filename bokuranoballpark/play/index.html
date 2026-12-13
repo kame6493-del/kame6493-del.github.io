@@ -125,6 +125,8 @@ if(j){window.__lsBoot=j;document.documentElement.classList.add('lsBoot')}}catch(
 <link rel="stylesheet" href="./options.css?v=1201opt5"><!-- 12/1 夕 オプションの画面・一時停止を短く・タイトルの大ボタン 5 つ(js/options.js。作業 opt1201) -->
 <link rel="stylesheet" href="./news.css?v=1202news1"><!-- 12/2 夜 お知らせ(js/news.js・news/news.json)とタイトルの並び替え(オンライン対戦を一番上の金に) -->
 <link rel="stylesheet" href="./gacha_tidy.css?v=1203gacha"><!-- 12/3 ガチャの画面の並べ方と結果の字の見やすさ(js/gear.js の gcTidy・gxTx) -->
+<script>/* 1214gc 計測の穴の直し: play/ に GoatCounter が入っていなかった(ほかのページは入っている)。ページの表示とストアのボタンの押下(common/gc-events.js の click-ios / click-play)を数える。github.io の時だけ動かし、アプリの中では数えない */
+if(/\.github\.io$/.test(location.hostname)){(window.goatcounter=window.goatcounter||{}).path=function(p){return location.host+p};['//gc.zgo.at/count.js','/common/gc-events.js'].forEach(function(s,i){var e=document.createElement('script');e.async=true;e.src=s;if(!i)e.setAttribute('data-goatcounter','https://yuichinashima.goatcounter.com/count');document.head.appendChild(e)})}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
