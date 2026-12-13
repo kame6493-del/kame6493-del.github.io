@@ -81,6 +81,9 @@ img { display: block; max-width: 100%; }
 /* 2. 撮る */
 .cam { position: relative; margin: 4px 16px 0; aspect-ratio: 3 / 4; max-height: 52vh; border-radius: 16px; background: #C9D0D9; overflow: hidden; }
 .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.cam.camenv video { transform: none; } /* 12/13 camflip: 外側のカメラは鏡にしない */
+.camflip { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 99px; background: rgba(255,255,255,.92); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.15); cursor: pointer; z-index: 2; }
+.camflip[hidden] { display: none; } .camflip:disabled { opacity: .6; }
 .cam .guide { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; margin: 0; }
 .tag { position: absolute; right: 10px; background: #fff; color: var(--ink); font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .tag.t1 { top: calc(18% - 12px); } .tag.t2 { top: calc(67% - 12px); }

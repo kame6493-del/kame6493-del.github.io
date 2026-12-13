@@ -13,7 +13,7 @@ const scr = $('#screen'), sheet = $('#sheet'), toastEl = $('#toast');
 const Buy = createPurchase();
 const LS = (() => { try { return window.localStorage; } catch (e) { return null; } })();
 const CFG = window.SP_CONFIG || { freeExports: 1 };
-const S = { usage: null, src: null, m: null, plan: null, photo: null, sheet: null, bg: false, bgColor: [255, 255, 255], result: null, stream: null, loop: 0 };
+const S = { usage: null, src: null, m: null, plan: null, photo: null, sheet: null, bg: false, bgColor: [255, 255, 255], result: null, stream: null, loop: 0, facing: 'user', camGen: 0 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const exportsUsed = () => +(LS && LS.getItem('shoumei.exports') || 0);
 // 保存できる回数: アプリは freeExports、ブラウザ版は browserExports(config.js の1か所で変える)
@@ -116,6 +116,7 @@ SCREENS.camera = async () => {
     <span class="tag t1">頭の上の余白</span><span class="tag t2">あごの位置</span>
     <span class="pill">${u.name} ${u.h}×${u.w}mm</span>
     <div class="count" id="count" hidden></div>
+    <button class="camflip" id="flip" type="button" hidden aria-label="カメラを切り替え"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9 12.2a3.2 3.2 0 0 1 5.6-1.2M15 14.2a3.2 3.2 0 0 1-5.6 1.2M14.8 9.4v1.8H13M9.2 17v-1.8H11"/></svg><span>カメラを切り替え</span></button>
   </div>
   <ul class="camtips"><li>${ICON.sun}明るい無地の壁の前</li><li>${ICON.person}正面を向く</li><li>${ICON.cap}帽子を取る</li></ul>
   <p class="cam-msg" id="msg">${ICON.okSm}<span>カメラを準備しています</span><i class="ring3" id="ring3">${ICON.timer}</i></p>
@@ -124,10 +125,19 @@ SCREENS.camera = async () => {
   wireBack();
   $('#file2').onchange = e => { const f = e.target.files && e.target.files[0]; if (f) loadFile(f); };
   const v = $('#v'), msgEl = $('#msg'), msg = { set textContent(t) { msgEl.querySelector('span').textContent = t; msgEl.classList.toggle('ready', t === 'そのまま動かないで'); } };
+  // 12/13 camflip: 人に撮ってもらう時のために外側のカメラへ切り替える(Discord ohayou さん 12/12)。
+  // 外側の時は映像の左右反転を外す(撮った画像はもとから反転しない)。外側が無い端末ではボタンを出さない。
+  const camEl = scr.querySelector('.cam'), flipBtn = $('#flip');
+  const openCam = async facing => {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing === 'environment' ? { exact: 'environment' } : 'user', width: { ideal: 1920 }, height: { ideal: 2560 } }, audio: false });
+    if (!v.isConnected) { s.getTracks().forEach(t => t.stop()); throw new Error('left'); } // 待つ間に別の画面へ移った
+    S.stream = s; S.facing = facing; camEl.classList.toggle('camenv', facing === 'environment'); camEl.dataset.facing = facing;
+    v.srcObject = s; await v.play();
+  };
   try {
-    S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 2560 } }, audio: false });
-    v.srcObject = S.stream; await v.play();
-  } catch (e) { msg.textContent = 'カメラを使えませんでした。「写真から選ぶ」から撮った写真を読み込んでください'; return; }
+    try { await openCam(S.facing || 'user'); } catch (e) { if (!v.isConnected || S.facing !== 'environment') throw e; await openCam('user'); }
+  } catch (e) { if (v.isConnected) msg.textContent = 'カメラを使えませんでした。「写真から選ぶ」から撮った写真を読み込んでください'; return; }
+  try { const ds = await navigator.mediaDevices.enumerateDevices(); flipBtn.hidden = ds.filter(d => d.kind === 'videoinput').length < 2 && S.facing !== 'environment'; } catch (e) { }
   $('#shot').onclick = () => capture(v);
   let vision = null; try { vision = await loadVision(); } catch (e) { }
   msg.textContent = '顔を枠に合わせてください';
@@ -147,6 +157,23 @@ SCREENS.camera = async () => {
       if (hint) goodSince = 0;
     }
     S.loop = setTimeout(tick, 250);
+  };
+  flipBtn.onclick = async () => {
+    if (flipBtn.disabled) return;
+    const prev = S.facing || 'user', next = prev === 'environment' ? 'user' : 'environment';
+    flipBtn.disabled = true; S.camGen = (S.camGen || 0) + 1; $('#count').hidden = true;
+    stopCamera(); // 前の映像のトラックを止めてから開く
+    let ok = true;
+    try { await openCam(next); }
+    catch (e) {
+      ok = false;
+      if (!v.isConnected) return;
+      try { await openCam(prev); } catch (e2) { msg.textContent = 'カメラを使えませんでした。「写真から選ぶ」から撮った写真を読み込んでください'; return; }
+    } finally { flipBtn.disabled = false; }
+    if (ok) toast(next === 'environment' ? '外側のカメラにしました。撮る人が画面を見て枠に合わせてください' : '内側のカメラにしました');
+    else if (next === 'environment') { flipBtn.hidden = true; toast('外側のカメラが見つかりませんでした。今のカメラのまま撮れます'); }
+    counting = false; goodSince = 0;
+    tick();
   };
   tick();
 };
@@ -168,8 +195,9 @@ function liveHint(f, aspect) {
   return '';
 }
 function countdown(v, done) {
+  const gen = S.camGen; // 12/13 camflip: 数えている間に切り替えたら止める
   const c = $('#count'), r3 = $('#ring3'); let n = 3; c.hidden = false; c.textContent = n; r3.textContent = n;
-  const t = setInterval(() => { n--; if (!S.stream) { clearInterval(t); return; } if (n > 0) { c.textContent = n; r3.textContent = n; } else { clearInterval(t); c.hidden = true; capture(v); done(); } }, 800);
+  const t = setInterval(() => { n--; if (!S.stream) { clearInterval(t); return; } if (S.camGen !== gen) { clearInterval(t); c.hidden = true; done(); return; } if (n > 0) { c.textContent = n; r3.textContent = n; } else { clearInterval(t); c.hidden = true; capture(v); done(); } }, 800);
 }
 function capture(v) {
   if (!v.videoWidth) return;
