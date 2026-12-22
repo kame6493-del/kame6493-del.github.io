@@ -305,7 +305,35 @@ function draw() {
   else if (tab === 'prep') { v.innerHTML = viewPrep(); title.textContent = '準備'; }
   else { v.innerHTML = viewSettings(); title.textContent = '設定'; }
 }
-function go(p) { page = p; draw(); window.scrollTo(0, 0); }
+
+// ---------- 画面の行き来 ----------
+// 履歴(history)に「どの画面か」と「送った位置 y」を持たせる。画面の「もどる」・端末の「戻る」・ブラウザの「戻る」は、どれも popstate の1か所を通る。
+// d は最初の画面(日取り)からの深さ。d が 0 の時の「戻る」はアプリを終える(MainActivity.java)。
+let afterBase = null;
+let backAt = -1e9; // 戻る途中の二度押しで、2つ戻らないように
+const depth = () => history.state?.d || 0;
+const moving = () => performance.now() - backAt < 500;
+const keepY = () => history.replaceState({ ...history.state, y: window.scrollY }, '');
+function show(s) {
+  tab = s.tab; page = s.page;
+  if (page?.type === 'event' && !eventsOf(kid()).some((e) => e.id === page.id)) page = null; // 消した子の画面へ「進む」で来た時など
+  draw(); window.scrollTo(0, s.y || 0);
+}
+function push(s) { const n = { d: depth() + 1, tab, page: null, y: 0, ...s }; history.pushState(n, ''); show(n); }
+function go(p) { if (moving()) return; keepY(); push({ page: p }); }
+function goBack() { if (moving() || !depth()) return; backAt = performance.now(); history.back(); }
+// 最初の画面まで戻してから fn(下のタブ・保存の後)
+function toBase(fn) {
+  if (moving()) return;
+  if (!depth()) { fn(); return; }
+  backAt = performance.now(); afterBase = fn; history.go(-depth());
+}
+function openTab(t) { toBase(() => { if (t === 'days') show({ tab: t, page: null }); else push({ tab: t }); }); }
+window.addEventListener('popstate', (ev) => {
+  backAt = -1e9;
+  const fn = afterBase; afterBase = null;
+  if (fn) fn(); else show(ev.state || { tab: 'days', page: null });
+});
 
 function readKidForm() {
   const sexBtn = document.querySelector('#f-sex button.on');
@@ -315,31 +343,35 @@ function readKidForm() {
 document.addEventListener('click', async (ev) => {
   const t = ev.target.closest('button, a');
   if (!t) return;
-  if (t.dataset.tab) { tab = t.dataset.tab; page = null; draw(); window.scrollTo(0, 0); return; }
-  if (t.dataset.back !== undefined) { go(null); return; }
+  if (t.dataset.tab) { openTab(t.dataset.tab); return; }
+  if (t.dataset.back !== undefined) { goBack(); return; }
   if (t.dataset.go === 'ticket') return go({ type: 'ticket' });
   if (t.dataset.go === 'about') return go({ type: 'about' });
   if (t.dataset.go === 'kid-new') return go({ type: 'kid', id: null });
   if (t.dataset.editkid) return go({ type: 'kid', id: t.dataset.editkid });
   if (t.dataset.ev) return go({ type: 'event', id: t.dataset.ev });
   if (t.dataset.kid) { D.current = t.dataset.kid; cardState.evId = null; save(); return; }
-  if (t.dataset.card) { cardState.evId = t.dataset.card; tab = 'card'; page = null; draw(); window.scrollTo(0, 0); return; }
+  if (t.dataset.card) { if (moving()) return; cardState.evId = t.dataset.card; keepY(); push({ tab: 'card' }); return; }
   if (t.dataset.sex !== undefined) { t.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); return; }
   if (t.dataset.frame) { cardState.frame = t.dataset.frame; t.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === t)); paintCard(); return; }
   if (t.dataset.one) { D.dayOne = t.dataset.one === '1'; save(); return; }
   if (t.id === 'f-save') {
+    if (moving()) return;
     const f = readKidForm();
     if (!parse(f.birth)) { alert('生年月日を入れてください'); return; }
     const id = t.dataset.id;
     if (id) Object.assign(D.kids.find((k) => k.id === id), f);
     else { const k = { id: newId(), ...f }; D.kids.push(k); D.current = k.id; }
-    page = null; tab = 'days'; cardState.evId = null; save(); window.scrollTo(0, 0); return;
+    cardState.evId = null; writeAll(D); remindLater(); openTab('days'); return;
   }
   if (t.id === 'f-del') {
+    if (moving()) return;
     if (!confirm('この子の情報を消します。よろしいですか?')) return;
     D.kids = D.kids.filter((k) => k.id !== t.dataset.id);
     if (D.current === t.dataset.id) D.current = D.kids[0]?.id || null;
-    page = null; save(); return;
+    writeAll(D); remindLater();
+    if (D.kids.length) goBack(); else openTab('days');
+    return;
   }
   if (t.id === 'ics') {
     const kids = (paid() ? D.kids : D.kids.slice(0, 1)).map((k) => ({ id: k.id, name: k.name, events: eventsOf(k) }));
@@ -364,5 +396,8 @@ document.addEventListener('input', (ev) => {
 });
 
 ticket.watch(() => { if (page?.type === 'ticket' || tab === 'settings') draw(); remindLater(); });
-draw();
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--bar', `${e.target.offsetHeight}px`)).observe($('.bar')); // 「もどる」を止める高さ
+history.scrollRestoration = 'manual';
+if (!history.state) history.replaceState({ d: 0, tab: 'days', page: null, y: 0 }, '');
+show(history.state);
 ticket.open().then(() => { draw(); remindLater(); });

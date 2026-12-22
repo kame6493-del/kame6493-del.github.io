@@ -71,7 +71,8 @@ input[type=range] { padding: 0; border: 0; accent-color: var(--rose); }
 .tl li.past { opacity: .5; }
 .rk { display: inline-block; font-size: 12px; line-height: 1; padding: 5px 7px; border-radius: 6px; background: #EAF0F6; color: #5B6B80; vertical-align: 1px; margin-left: 4px; font-weight: 700; }
 .rk-大安 { background: #FBE0E6; color: #C0395A; } .rk-友引 { background: #E3F3EA; color: #2E8B5E; }
-.back { border: 0; background: none; color: var(--rose-d); font: inherit; padding: 4px 0; }
+/* 下へ送っても題の帯のすぐ下に残す。--bar は帯の高さ(safe-area 込み。app.js が測る) */
+.back { position: sticky; top: calc(var(--bar, 49px + env(safe-area-inset-top)) + 6px); z-index: 2; display: flex; align-items: center; width: fit-content; min-height: 44px; margin: 0 0 8px; padding: 6px 18px 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--rose-d); font: inherit; box-shadow: 0 2px 8px rgba(59, 47, 54, .14); }
 .evhead { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
 .evhead h2 { margin: 0; color: var(--rose-d); }
 .evhead .big { font-size: 22px; font-weight: 700; }
@@ -107,4 +108,4 @@ input[type=range] { padding: 0; border: 0; accent-color: var(--rose); }
 .feat li { margin: 4px 0; }
 .ok { color: var(--leaf); font-weight: 700; }
 .prose p { font-size: 14px; }
-@media (min-width: 900px) { main, .bar h1 { zoom: 1.2; } }
+@media (min-width: 900px) { main, .bar h1 { zoom: 1.2; } .back { top: calc(var(--bar, 60px) / 1.2 + 6px); } }
