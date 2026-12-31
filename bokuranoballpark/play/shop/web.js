@@ -261,3 +261,35 @@ window.__ippomeShare = { shareTextFor, intentUrl, on: shareOn() };
   row.querySelector('button').addEventListener('click', () => { row.remove(); try { localStorage.setItem(KEY, '1'); } catch (e) { /* なし */ } });
   sheet.appendChild(row);
 })();
+
+// ------------------------------------------------ 12/31 遊び終わった結果の画面に、アプリ版の案内を1つ足す(ブラウザ版だけ)
+// 訪問が1日400人を超えたのに、案内が出るのは鍵の球場と社会人・プロの所だけだったため。遊んでいる間は出さない。値段・「無料」の字は入れない。
+// 出た数と押した数は GoatCounter のイベント(cta-view / cta-click)で数える。?noresapp=1 で前の形。
+(function resultApp() {
+  if (OLD || /[?&]noresapp=1/.test(location.search)) return;
+  const IOS = APPSTORE.replace(/ct=[^&]*/, 'ct=web_bokura_result');
+  const AND = GPLAY.replace('utm_campaign%3Dplay', 'utm_campaign%3Dresult');
+  const count = (k) => { try { const g = window.goatcounter; if (g && g.count) g.count({ path: `cta-${k}-bokuranoballpark-play-result@${location.host}`, title: 'result app', referrer: '', event: true }); } catch (e) { /* なし */ } };
+  const css = document.createElement('style');
+  css.textContent = '#ipResApp{grid-column:1/-1;margin:12px 0 2px;padding:12px 14px;border-radius:14px;background:#eaf2ff;color:#1b2a44;text-align:center;box-sizing:border-box}'
+    + '#ipResApp b{display:block;font-size:15px;line-height:1.45;font-weight:900}#ipResApp span{display:block;margin:3px 0 0;font-size:12.5px;line-height:1.55;font-weight:700;color:#33486b}'
+    + '#ipResApp .ipR{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:9px}'
+    + '#ipResApp a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:999px;background:#1462d8;color:#fff;font-size:14.5px;font-weight:900;text-decoration:none}';
+  document.head.appendChild(css);
+  let seen = false;
+  const put = () => {
+    const el = $('#result'), sheet = $('#result .sheet'); if (!el || !sheet) return;
+    if (el.classList.contains('hide')) { seen = false; return; }
+    if (!$('#ipResApp')) {
+      const d = devKind(), a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+      const ios = a(IOS, d === 'pc' ? 'iPhone 版' : 'App Store で見る'), and = a(AND, d === 'pc' ? 'Android 版' : 'Google Play で見る');
+      const box = document.createElement('div'); box.id = 'ipResApp';
+      box.innerHTML = `<b>次は ほかの球場でも 守ってみませんか</b><span>アプリ版では、ほかの球場と、社会人・プロのキャリアも遊べます。</span><div class="ipR">${d === 'ios' ? ios : d === 'android' ? and : ios + and}</div>`;
+      box.addEventListener('click', (e) => { if (e.target.closest('a')) count('click'); });
+      const row = $('.row2', sheet); if (row) row.insertAdjacentElement('afterend', box); else sheet.appendChild(box);
+    }
+    if (!seen) { seen = true; count('view'); }
+  };
+  const res = $('#result'); if (!res) return;
+  new MutationObserver(put).observe(res, { attributes: true, attributeFilter: ['class'] }); put();
+})();
